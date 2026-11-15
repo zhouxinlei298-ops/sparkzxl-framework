@@ -1,6 +1,6 @@
 package com.github.sparkzxl.gateway.plugin.exception.strategy;
 
-import com.github.sparkzxl.core.json.JsonUtils;
+import com.alibaba.fastjson.JSON;
 import com.github.sparkzxl.core.base.HttpCode;
 import com.github.sparkzxl.core.base.result.R;
 import com.github.sparkzxl.gateway.plugin.exception.result.ExceptionHandlerResult;
@@ -26,7 +26,7 @@ public class AuthenticationExceptionHandlerStrategy implements ExceptionHandlerS
         log.error("AuthenticationException异常信息：{}", throwable.getMessage());
         AuthenticationException e = (AuthenticationException) throwable;
         R result = R.fail(HttpCode.UNAUTHORIZED, e.getErrorCode(), e.getMessage());
-        String response = JsonUtils.getJson().toJson(result);
+        String response = JSON.toJSONString(result);
         return new ExceptionHandlerResult(HttpStatus.OK, response);
     }
 }

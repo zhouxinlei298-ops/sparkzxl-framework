@@ -57,8 +57,7 @@ public class EchoServiceImpl implements EchoService, EnvironmentCapable, Initial
             StrPool.STRING_TYPE_NAME
     };
     private static final String[] COLL_TYPES = {StrPool.LIST_TYPE_NAME, StrPool.SET_TYPE_NAME, StrPool.COLLECTION_TYPE_NAME};
-    // 057 收窄：fastjson JSONObject/JSONArray 类型名随 fastjson 弃用移除，Map 结构（含 LinkedHashMap 实例）回显按 Map 处理
-    private static final String[] OBJECT_TYPES = {StrPool.MAP_TYPE_NAME};
+    private static final String[] OBJECT_TYPES = {StrPool.JSON_OBJECT_TYPE_NAME, StrPool.JSON_ARRAY_TYPE_NAME, StrPool.MAP_TYPE_NAME};
     private static final Map<String, FieldParam> CACHE = new HashMap<>();
     private final Map<String, LoadService> strategyMap = new ConcurrentHashMap<>();
     /**

@@ -1,6 +1,6 @@
 package com.github.sparkzxl.gateway.plugin.exception.strategy;
 
-import com.github.sparkzxl.core.json.JsonUtils;
+import com.alibaba.fastjson.JSON;
 import com.github.sparkzxl.core.base.result.R;
 import com.github.sparkzxl.core.support.code.ExceptionErrorCode;
 import com.github.sparkzxl.gateway.plugin.exception.result.ExceptionHandlerResult;
@@ -24,7 +24,7 @@ public class ConnectTimeoutExceptionHandlerStrategy implements ExceptionHandlerS
     @Override
     public ExceptionHandlerResult handleException(Throwable throwable) {
         R r = R.failDetail(ExceptionErrorCode.FAILURE.getErrorCode(), throwable.getMessage());
-        String response = JsonUtils.getJson().toJson(r);
+        String response = JSON.toJSONString(r);
         ExceptionHandlerResult result = new ExceptionHandlerResult(HttpStatus.REQUEST_TIMEOUT, response);
         log.debug("Handle ConnectTimeoutException:{},Result:{}", throwable.getMessage(), result);
         return result;

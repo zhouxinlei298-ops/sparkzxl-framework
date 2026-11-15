@@ -5,7 +5,7 @@ import cn.hutool.core.annotation.AnnotationUtil;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.map.MapUtil;
-import com.github.sparkzxl.core.json.JsonUtils;
+import com.alibaba.fastjson.JSONArray;
 import com.github.sparkzxl.alarm.annotation.Alarm;
 import com.github.sparkzxl.alarm.annotation.AlarmParam;
 import com.github.sparkzxl.alarm.entity.AlarmRequest;
@@ -98,7 +98,7 @@ public class FeignAlarmFallbackAspect extends SimpleAspect {
         }
         String expressionJson = annotation.expressionJson();
         if (StringUtils.isNotBlank(expressionJson)) {
-            List<ExpressionTemplate> expressionTemplateList = JsonUtils.getJson().toJavaList(expressionJson, ExpressionTemplate.class);
+            List<ExpressionTemplate> expressionTemplateList = JSONArray.parseArray(expressionJson, ExpressionTemplate.class);
             for (ExpressionTemplate expressionTemplate : expressionTemplateList) {
                 String value = AopUtil.parseExpression(method, args, expressionTemplate.getExpression());
                 alarmParamMap.put(expressionTemplate.getKey(), value);

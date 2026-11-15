@@ -432,7 +432,7 @@
                 <artifactId>caffeine</artifactId>
                 <version>${caffeine.version}</version>
             </dependency>
-            <!-- fastjson：仅 JustAuth 1.16.7 传递所需（057 依赖隔离），禁止第一方使用；1.x 已停更，版本钉死防上游漂移 -->
+            <!-- fastjson -->
             <dependency>
                 <groupId>com.alibaba</groupId>
                 <artifactId>fastjson</artifactId>

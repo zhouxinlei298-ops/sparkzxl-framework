@@ -1,5 +1,6 @@
 package com.github.sparkzxl.core.json;
 
+import com.github.sparkzxl.core.json.impl.fastjson.FastJsonImpl;
 import com.github.sparkzxl.core.json.impl.gson.GsonImpl;
 import com.github.sparkzxl.core.json.impl.jackson.JacksonImpl;
 import java.util.Arrays;
@@ -10,8 +11,6 @@ import org.apache.commons.lang3.StringUtils;
 
 /**
  * description: Json 工具类
- *
- * <p>057 起 fastjson 实现已删除：首选 Jackson（运行时默认），gson 保留为 SPI 备胎。</p>
  *
  * @author zhouxinlei
  * @since 2023-01-01 11:49:09
@@ -32,6 +31,9 @@ public class JsonUtils {
                         try {
                             JSON instance = null;
                             switch (preferJsonFrameworkName) {
+                                case "fastjson":
+                                    instance = new FastJsonImpl();
+                                    break;
                                 case "jackson":
                                     instance = new JacksonImpl();
                                     break;
@@ -51,6 +53,7 @@ public class JsonUtils {
                     if (json == null) {
                         List<Class<? extends JSON>> jsonClasses = Arrays.asList(
                                 JacksonImpl.class,
+                                FastJsonImpl.class,
                                 GsonImpl.class);
                         for (Class<? extends JSON> jsonClass : jsonClasses) {
                             try {
@@ -65,7 +68,7 @@ public class JsonUtils {
                         }
                     }
                     if (json == null) {
-                        throw new IllegalStateException("unable to find out any json framework (e.g. jackson, gson) from jvm env. " +
+                        throw new IllegalStateException("Dubbo unable to find out any json framework (e.g. fastjson, gson) from jvm env. " +
                                 "Please import at least one json framework.");
                     }
                 }
