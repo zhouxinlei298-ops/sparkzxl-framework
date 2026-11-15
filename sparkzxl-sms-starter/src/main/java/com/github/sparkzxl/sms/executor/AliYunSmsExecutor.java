@@ -2,7 +2,6 @@ package com.github.sparkzxl.sms.executor;
 
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.json.JSONUtil;
-import com.alibaba.fastjson.JSON;
 import com.aliyun.dysmsapi20170525.Client;
 import com.aliyun.dysmsapi20170525.models.SendSmsRequest;
 import com.aliyun.dysmsapi20170525.models.SendSmsResponse;
@@ -16,6 +15,7 @@ import com.github.sparkzxl.sms.request.SendSmsReq;
 import com.github.sparkzxl.sms.support.SmsException;
 import com.github.sparkzxl.sms.support.SmsExceptionCodeEnum;
 import java.util.Set;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,6 +29,12 @@ import org.springframework.util.CollectionUtils;
  */
 @Slf4j
 public class AliYunSmsExecutor extends AbstractSmsExecutor<Client> {
+
+    /**
+     * 阿里云 SDK 响应日志序列化专用（057 迁移自 fastjson）；本模块不依赖 sparkzxl-core，
+     * 直接使用 Jackson。
+     */
+    private static final ObjectMapper LOG_MAPPER = new ObjectMapper();
 
     public AliYunSmsExecutor(SmsProperties smsProperties, ApplicationEventPublisher eventPublisher) {
         super(smsProperties, eventPublisher);
@@ -46,7 +52,7 @@ public class AliYunSmsExecutor extends AbstractSmsExecutor<Client> {
                     .setTemplateParam(JSONUtil.toJsonStr(sendSmsReq.getTemplateParams())).setPhoneNumbers(phoneNumberListStr);
             SendSmsResponse response = obtainClient().sendSms(smsRequest);
             SendSmsResponseBody sendSmsResponseBody = response.getBody();
-            String smsResponseBody = JSON.toJSONString(sendSmsResponseBody);
+            String smsResponseBody = logSmsResponseBody(sendSmsResponseBody);
             log.info("阿里云短信发送结果：【{}】", smsResponseBody);
             boolean success = "OK".equals(sendSmsResponseBody.getCode());
 
@@ -82,5 +88,19 @@ public class AliYunSmsExecutor extends AbstractSmsExecutor<Client> {
     @Override
     public String named() {
         return SmsRegister.ALIYUN.getCode();
+    }
+
+    /**
+     * 序列化阿里云 SDK 响应用于日志与回执记录；序列化失败时退化为 toString，避免影响发送主链路。
+     *
+     * @param body 阿里云短信响应体
+     * @return JSON 文本
+     */
+    private static String logSmsResponseBody(SendSmsResponseBody body) {
+        try {
+            return LOG_MAPPER.writeValueAsString(body);
+        } catch (Exception e) {
+            return String.valueOf(body);
+        }
     }
 }

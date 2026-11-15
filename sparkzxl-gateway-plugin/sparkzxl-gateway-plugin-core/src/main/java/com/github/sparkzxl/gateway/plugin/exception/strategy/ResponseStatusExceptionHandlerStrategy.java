@@ -1,6 +1,6 @@
 package com.github.sparkzxl.gateway.plugin.exception.strategy;
 
-import com.alibaba.fastjson.JSON;
+import com.github.sparkzxl.core.json.JsonUtils;
 import com.github.sparkzxl.core.base.result.R;
 import com.github.sparkzxl.core.support.code.ExceptionErrorCode;
 import com.github.sparkzxl.gateway.plugin.exception.result.ExceptionHandlerResult;
@@ -42,7 +42,7 @@ public class ResponseStatusExceptionHandlerStrategy implements ExceptionHandlerS
                         ExceptionErrorCode.INTERNAL_SERVER_ERROR.getErrorMsg());
                 break;
         }
-        String response = JSON.toJSONString(result);
+        String response = JsonUtils.getJson().toJson(result);
         return new ExceptionHandlerResult(exceptionStatus, response);
     }
 }

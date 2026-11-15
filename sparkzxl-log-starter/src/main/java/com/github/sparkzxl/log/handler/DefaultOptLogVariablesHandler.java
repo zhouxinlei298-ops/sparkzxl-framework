@@ -1,7 +1,7 @@
 package com.github.sparkzxl.log.handler;
 
 import cn.hutool.core.map.MapUtil;
-import com.alibaba.fastjson.JSONArray;
+import com.github.sparkzxl.core.json.JsonUtils;
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.entity.ExpressionTemplate;
 import com.github.sparkzxl.core.util.AopUtil;
@@ -41,7 +41,7 @@ public class DefaultOptLogVariablesHandler implements IOptLogVariablesHandler {
         }
         String expressionJson = optLogRecord.expressionJson();
         if (StringUtils.isNotBlank(expressionJson)) {
-            List<ExpressionTemplate> expressionTemplateList = JSONArray.parseArray(expressionJson, ExpressionTemplate.class);
+            List<ExpressionTemplate> expressionTemplateList = JsonUtils.getJson().toJavaList(expressionJson, ExpressionTemplate.class);
             for (ExpressionTemplate expressionTemplate : expressionTemplateList) {
                 String value = AopUtil.parseExpression(method, args, expressionTemplate.getExpression());
                 attributeMapping.put(expressionTemplate.getKey(), value);
