@@ -1,0 +1,13 @@
+<changelist name="版本升级" date="1754644575920" recycled="false">
+  <option name="PATH" value="$PROJECT_DIR$/.idea/shelf/版本升级/shelved.patch" />
+  <option name="DESCRIPTION" value="版本升级" />
+  <binary>
+    <option name="BEFORE_PATH" value="sparkzxl-rpc/sparkzxl-feign/sparkzxl-feign-hystrix-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports" />
+  </binary>
+  <binary>
+    <option name="BEFORE_PATH" value="sparkzxl-mail-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports" />
+  </binary>
+  <binary>
+    <option name="BEFORE_PATH" value="sparkzxl-oauth2-resource-starter/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports" />
+  </binary>
+</changelist>
