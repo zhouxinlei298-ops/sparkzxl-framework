@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.Properties;
 
@@ -33,6 +34,14 @@ public class MybatisDatabaseIdConfig {
 
     private static final Logger logger = LoggerFactory.getLogger(MybatisDatabaseIdConfig.class);
 
+    /**
+     * 部署级映射覆盖(可选):MySQL 兼容模式 Kingbase 实例可覆盖为原生 MySQL 方言变体。
+     * 格式: "Key1=Value1,Key2=Value2",例: mybatis-plus.data.database-id-overrides=KingbaseES=mysql
+     * 不配置时使用下方默认映射(KingbaseES→pg,超集兼容已实测)。
+     */
+    @Value("${mybatis-plus.data.database-id-overrides:}")
+    private String databaseIdOverrides;
+
     @Bean
     public DatabaseIdProvider databaseIdProvider() {
         VendorDatabaseIdProvider provider = new VendorDatabaseIdProvider();
@@ -45,6 +54,15 @@ public class MybatisDatabaseIdConfig {
         props.setProperty("PostgreSQL", "pg");
         props.setProperty("Vastbase", "pg");
         props.setProperty("openGauss", "pg");
+        if (databaseIdOverrides != null && !databaseIdOverrides.trim().isEmpty()) {
+            for (String entry : databaseIdOverrides.split(",")) {
+                String[] kv = entry.split("=", 2);
+                if (kv.length == 2 && !kv[1].trim().isEmpty()) {
+                    props.setProperty(kv[0].trim(), kv[1].trim());
+                    logger.info("databaseId 映射覆盖: {} -> {}", kv[0].trim(), kv[1].trim());
+                }
+            }
+        }
         provider.setProperties(props);
         logger.info("sparkzxl mybatis 多数据库方言支持已启用(mysql/kingbase/pg)");
         return provider;

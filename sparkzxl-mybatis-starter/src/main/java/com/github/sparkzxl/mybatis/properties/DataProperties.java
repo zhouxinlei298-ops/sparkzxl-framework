@@ -64,9 +64,10 @@ public class DataProperties {
      */
     private Boolean p6spy = false;
     /**
-     * 数据库类型
+     * 数据库类型;不设置(null,默认)时按连接 URL 自动推断分页方言(MySQL/Kingbase/PostgreSQL 等),
+     * 多租户 SCHEMA 模式等高级特性仍需显式配置。
      */
-    private DbType dbType = DbType.MYSQL;
+    private DbType dbType;
     /**
      * 分页大小限制
      */
