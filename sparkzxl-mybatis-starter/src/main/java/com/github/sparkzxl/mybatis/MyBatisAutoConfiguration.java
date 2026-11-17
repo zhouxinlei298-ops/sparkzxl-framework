@@ -32,6 +32,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -57,6 +59,8 @@ import java.util.Map;
 @Slf4j
 @RequiredArgsConstructor
 public class MyBatisAutoConfiguration {
+
+    private static final Logger logger = LoggerFactory.getLogger(MyBatisAutoConfiguration.class);
 
     public static final String DATABASE_PREFIX = "default";
     private final DataProperties dataProperties;
@@ -94,10 +98,14 @@ public class MyBatisAutoConfiguration {
                                 ignoreTableList))));
             }
         } else if (multiTenantType.eq(MultiTenantType.SCHEMA)) {
-            // 多租户插件
+            // 多租户插件(依赖显式 dbType 做 SQL schema 替换;未配置时跳过并提示)
+            if (dataProperties.getDbType() == null) {
+                logger.warn("multiTenantType=SCHEMA 需要显式配置 mybatis-plus.data.db-type(自动推断不适用于 schema 替换),本次跳过该插件");
+            } else {
             DynamicSchemaInterceptor dynamicSchemaInterceptor = new DynamicSchemaInterceptor(dataProperties.getDbType(),
                     dataProperties.getTenantDatabasePrefix());
             interceptor.addInnerInterceptor(dynamicSchemaInterceptor);
+            }
         }
         // 分页插件
         PaginationInnerInterceptor paginationInterceptor = new PaginationInnerInterceptor(dataProperties.getDbType());
