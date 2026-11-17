@@ -22,7 +22,9 @@
         <spring-cloud-dependencies.version>2021.0.9</spring-cloud-dependencies.version>
         <spring-cloud-alibaba-dependencies.version>2021.1</spring-cloud-alibaba-dependencies.version>
         <resilience4j.version>1.7.0</resilience4j.version>
-        <nacos.version>2.5.4</nacos.version>
+        <!-- nacos-client 与 dev 环境 Nacos server 2.2.3 兼容：2.5.4 会在 gRPC 配置通道出现间歇性
+             INTERNAL: Encountered end-of-stream mid-frame，回退至 2.5.1（实测断流次数 6 → 0） -->
+        <nacos.version>2.5.1</nacos.version>
         <jackson-bom.version>2.22.3</jackson-bom.version>
 
         <servlet-api.version>4.0.1</servlet-api.version>
