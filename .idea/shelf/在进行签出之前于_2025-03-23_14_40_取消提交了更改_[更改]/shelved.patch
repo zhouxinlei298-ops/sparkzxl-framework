@@ -1,0 +1,541 @@
+Index: sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/executor/OssExecutor.java
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>package com.github.sparkzxl.oss.executor;\n\nimport cn.hutool.core.net.url.UrlBuilder;\nimport com.github.sparkzxl.oss.entity.OssObject;\nimport com.github.sparkzxl.oss.enums.BucketPolicyEnum;\nimport com.github.sparkzxl.oss.properties.Configuration;\nimport org.springframework.web.multipart.MultipartFile;\n\nimport java.io.InputStream;\nimport java.net.URL;\nimport java.util.function.Consumer;\n\n/**\n * description: oss 执行器\n *\n * @author zhouxinlei\n * @since 2022-05-03 16:19:41\n */\npublic interface OssExecutor {\n\n    /**\n     * 创建bucket\n     *\n     * @param bucketName bucket名称\n     */\n    void createBucket(String bucketName);\n\n    /**\n     * 移除bucket\n     *\n     * @param bucketName bucket名称\n     */\n    void removeBucket(String bucketName);\n\n    /**\n     * 设置bucket策略\n     *\n     * @param bucket bucket名称\n     * @param policy 桶策略\n     */\n    void setBucketPolicy(String bucket, BucketPolicyEnum policy);\n\n    /**\n     * 获取文件外链\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @param expires    过期时间 <=7\n     * @return url\n     */\n    String getObjectUrl(String bucketName, String objectName, Integer expires);\n\n\n    /**\n     * 获取文件访问路径\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @return String\n     */\n    String getObjectUrl(String bucketName, String objectName);\n\n    /**\n     * 获取文件\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @return OssObject 二进制流\n     */\n    OssObject getObjectInfo(String bucketName, String objectName);\n\n    /**\n     * 判断文件是否存在\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @return boolean\n     */\n    boolean exists(String bucketName, String objectName);\n\n    /**\n     * 上传文件\n     *\n     * @param bucketName    bucket名称\n     * @param objectName    文件名称\n     * @param multipartFile 文件\n     */\n    void putObject(String bucketName, String objectName, MultipartFile multipartFile);\n\n    /**\n     * 上传文件\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @param filePath   文件路径\n     */\n    void putObject(String bucketName, String objectName, String filePath);\n\n    /**\n     * 上传文件\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @param url        文件地址\n     */\n    void putObject(String bucketName, String objectName, URL url);\n\n    /**\n     * 分段上传\n     *\n     * @param bucketName    bucket名称\n     * @param objectName    文件名称\n     * @param multipartFile 上传文件\n     */\n    void multipartUpload(String bucketName, String objectName, MultipartFile multipartFile);\n\n    /**\n     * 删除文件\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     */\n    void removeObject(String bucketName, String objectName);\n\n    /**\n     * 下载文件\n     *\n     * @param bucketName bucket名称\n     * @param objectName 文件名称\n     * @param consumer   消费\n     */\n    void downloadFile(String bucketName, String objectName, Consumer<InputStream> consumer);\n\n    /**\n     * 文件url前半段\n     *\n     * @param bucket bucket名称\n     * @return UrlBuilder\n     */\n    UrlBuilder getObjectPrefixUrl(String bucket);\n\n    /**\n     * 销毁\n     */\n    void showdown();\n\n    default Configuration obtainConfigInfo() {\n        return null;\n    }\n}\n
+===================================================================
+diff --git a/sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/executor/OssExecutor.java b/sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/executor/OssExecutor.java
+--- a/sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/executor/OssExecutor.java	
++++ b/sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/executor/OssExecutor.java	
+@@ -1,7 +1,9 @@
+ package com.github.sparkzxl.oss.executor;
+ 
+ import cn.hutool.core.net.url.UrlBuilder;
++import com.github.sparkzxl.oss.entity.FileUploadInfo;
+ import com.github.sparkzxl.oss.entity.OssObject;
++import com.github.sparkzxl.oss.entity.UploadUrlsInfo;
+ import com.github.sparkzxl.oss.enums.BucketPolicyEnum;
+ import com.github.sparkzxl.oss.properties.Configuration;
+ import org.springframework.web.multipart.MultipartFile;
+@@ -114,6 +116,25 @@
+      */
+     void multipartUpload(String bucketName, String objectName, MultipartFile multipartFile);
+ 
++    /**
++     * 初始化文件分片上传
++     *
++     * @param fileUploadInfo 文件上传信息
++     * @param bucketName     bucket名称
++     * @param objectName     文件名称
++     * @return UploadUrlsInfo
++     */
++    UploadUrlsInfo initMultiPartUpload(FileUploadInfo fileUploadInfo, String bucketName, String objectName);
++
++    /**
++     * 合并文件
++     *
++     * @param bucketName bucket名称
++     * @param objectName 文件名称
++     * @param uploadId   上传标识ID
++     */
++    boolean mergeMultipartUpload(String bucketName, String objectName, String uploadId);
++
+     /**
+      * 删除文件
+      *
+Index: sparkzxl-oss/pom.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+><?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd\">\n    <modelVersion>4.0.0</modelVersion>\n    <parent>\n        <groupId>com.github.sparkzxl</groupId>\n        <artifactId>sparkzxl-framework</artifactId>\n        <version>2.0.1-SNAPSHOT</version>\n    </parent>\n\n    <artifactId>sparkzxl-oss</artifactId>\n    <packaging>pom</packaging>\n    <modules>\n        <module>sparkzxl-oss-core</module>\n        <module>sparkzxl-oss-executor-aliyun-starter</module>\n        <module>sparkzxl-oss-executor-minio-starter</module>\n        <module>sparkzxl-oss-starter</module>\n    </modules>\n\n    <properties>\n        <maven.compiler.source>1.8</maven.compiler.source>\n        <maven.compiler.target>1.8</maven.compiler.target>\n        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n    </properties>\n\n    <dependencyManagement>\n        <dependencies>\n            <dependency>\n                <groupId>com.github.sparkzxl</groupId>\n                <artifactId>sparkzxl-oss-core</artifactId>\n                <version>${project.version}</version>\n            </dependency>\n            <dependency>\n                <groupId>io.minio</groupId>\n                <artifactId>minio</artifactId>\n                <version>8.3.9</version>\n            </dependency>\n            <dependency>\n                <groupId>com.aliyun.oss</groupId>\n                <artifactId>aliyun-sdk-oss</artifactId>\n                <version>3.14.1</version>\n            </dependency>\n        </dependencies>\n    </dependencyManagement>\n</project>\n
+===================================================================
+diff --git a/sparkzxl-oss/pom.xml b/sparkzxl-oss/pom.xml
+--- a/sparkzxl-oss/pom.xml	
++++ b/sparkzxl-oss/pom.xml	
+@@ -34,7 +34,7 @@
+             <dependency>
+                 <groupId>io.minio</groupId>
+                 <artifactId>minio</artifactId>
+-                <version>8.3.9</version>
++                <version>8.5.9</version>
+             </dependency>
+             <dependency>
+                 <groupId>com.aliyun.oss</groupId>
+Index: sparkzxl-oss/sparkzxl-oss-executor-aliyun-starter/src/main/java/com/github/sparkzxl/oss/executor/AliYunExecutor.java
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>package com.github.sparkzxl.oss.executor;\n\nimport cn.hutool.core.date.DateTime;\nimport cn.hutool.core.io.FileUtil;\nimport cn.hutool.core.net.url.UrlBuilder;\nimport cn.hutool.core.util.URLUtil;\nimport com.aliyun.oss.ClientException;\nimport com.aliyun.oss.HttpMethod;\nimport com.aliyun.oss.OSSClient;\nimport com.aliyun.oss.OSSException;\nimport com.aliyun.oss.internal.Mimetypes;\nimport com.aliyun.oss.model.*;\nimport com.github.sparkzxl.core.util.DateUtils;\nimport com.github.sparkzxl.core.util.TimeUtil;\nimport com.github.sparkzxl.oss.client.OssClient;\nimport com.github.sparkzxl.oss.entity.OssObject;\nimport com.github.sparkzxl.oss.enums.BucketPolicyEnum;\nimport com.github.sparkzxl.oss.properties.Configuration;\nimport com.github.sparkzxl.oss.support.OssErrorCode;\nimport com.github.sparkzxl.oss.support.OssException;\nimport com.github.sparkzxl.oss.utils.OssUtils;\nimport com.google.common.base.Stopwatch;\nimport lombok.extern.slf4j.Slf4j;\nimport org.apache.commons.lang3.StringUtils;\nimport org.springframework.web.multipart.MultipartFile;\n\nimport java.io.*;\nimport java.net.HttpURLConnection;\nimport java.net.URL;\nimport java.nio.charset.Charset;\nimport java.util.ArrayList;\nimport java.util.Date;\nimport java.util.List;\nimport java.util.concurrent.TimeUnit;\nimport java.util.function.Consumer;\n\n/**\n * description: aliYun 执行器\n *\n * @author zhouxinlei\n * @since 2022-05-03 16:54:27\n */\n@Slf4j\npublic class AliYunExecutor extends AbstractOssExecutor<OSSClient> {\n\n\n    public AliYunExecutor(OssClient<OSSClient> client) {\n        super(client);\n    }\n\n    @Override\n    public void createBucket(String bucketName) {\n        OSSClient ossClient = obtainClient();\n        try {\n            if (!ossClient.doesBucketExist(bucketName)) {\n                ossClient.createBucket(bucketName);\n            } else {\n                log.info(\"bucket [{}] already exists.\", bucketName);\n            }\n        } catch (OSSException e) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            throw new OssException(OssErrorCode.CREATE_BUCKET_ERROR.getErrorCode(), e.getErrorMessage());\n        }\n    }\n\n    @Override\n    public void removeBucket(String bucketName) {\n        OSSClient ossClient = obtainClient();\n        try {\n            ossClient.deleteBucket(bucketName);\n        } catch (OSSException e) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            throw new OssException(OssErrorCode.DELETE_BUCKET_ERROR.getErrorCode(), e.getErrorMessage());\n        }\n    }\n\n    @Override\n    public String getObjectUrl(String bucketName, String objectName, Integer expire) {\n        OSSClient ossClient = obtainClient();\n        String objectUrl;\n        try {\n            DateTime expireDateTime = DateUtils.offsetSecond(new Date(), expire);\n            GeneratePresignedUrlRequest req = new GeneratePresignedUrlRequest(bucketName, objectName, HttpMethod.GET);\n            req.setExpiration(expireDateTime);\n            URL signedUrl = ossClient.generatePresignedUrl(req);\n            objectUrl = signedUrl.toString();\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.GET_OBJECT_INFO_ERROR.getErrorCode(), e.getMessage());\n        }\n        Configuration configInfo = obtainConfigInfo();\n        return OssUtils.replaceHttpDomain(objectUrl, configInfo.getDomain());\n    }\n\n    @Override\n    public String getObjectUrl(String bucketName, String objectName) {\n        return URLUtil.decode(getObjectPrefixUrl(bucketName).addPath(objectName).build());\n    }\n\n    @Override\n    public OssObject getObjectInfo(String bucketName, String objectName) {\n        OSSClient ossClient = obtainClient();\n        try {\n            OSSObject object = ossClient.getObject(bucketName, objectName);\n            OssObject ossObject = new OssObject();\n            ossObject.setObjectContent(object.getObjectContent());\n            ossObject.setBucketName(object.getBucketName());\n            ossObject.setKey(object.getKey());\n            return ossObject;\n        } catch (OSSException e) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            throw new OssException(OssErrorCode.GET_OBJECT_INFO_ERROR.getErrorCode(), e.getErrorMessage());\n        }\n    }\n\n    @Override\n    public boolean exists(String bucketName, String objectName) {\n        OSSClient ossClient = obtainClient();\n        try {\n            return ossClient.doesObjectExist(bucketName, objectName);\n        } catch (OSSException e) {\n            log.warn(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            e.printStackTrace();\n            throw new OssException(OssErrorCode.OSS_ERROR);\n        }\n    }\n\n    @Override\n    public void putObject(String bucketName, String objectName, MultipartFile multipartFile) {\n        uploadFileLimit(objectName);\n        OSSClient ossClient = obtainClient();\n        try {\n            ObjectMetadata objectMetadata = new ObjectMetadata();\n            objectMetadata.setContentLength(multipartFile.getSize());\n            objectMetadata.setContentType(multipartFile.getContentType());\n            PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, multipartFile.getInputStream(),objectMetadata);\n            ossClient.putObject(putObjectRequest);\n        } catch (OSSException e) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getErrorMessage());\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void putObject(String bucketName, String objectName, String filePath) {\n        uploadFileLimit(objectName);\n        OSSClient ossClient = obtainClient();\n        File tempFile = new File(filePath);\n        try {\n            String mimeType = FileUtil.getType(tempFile);\n            ObjectMetadata objectMetadata = new ObjectMetadata();\n            objectMetadata.setContentLength(tempFile.length());\n            objectMetadata.setContentType(mimeType);\n            PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, FileUtil.getInputStream(tempFile),objectMetadata);\n            ossClient.putObject(putObjectRequest);\n        } catch (OSSException e) {\n            log.warn(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getErrorMessage());\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void putObject(String bucketName, String objectName, URL url) {\n        uploadFileLimit(objectName);\n        OSSClient ossClient = obtainClient();\n        long executeTime;\n        Stopwatch dbStopwatch = Stopwatch.createStarted();\n        File tempFile = null;\n        HttpURLConnection conn = null;\n        try {\n            conn = (HttpURLConnection) url.openConnection();\n            long millis = TimeUtil.toMillis(5, TimeUnit.SECONDS);\n            conn.setConnectTimeout((int) millis);\n            System.out.println(\"HTTP下载文件开始======\");\n            int responseCode = conn.getResponseCode();\n            if (responseCode == HttpURLConnection.HTTP_OK) {\n                BufferedInputStream in = new BufferedInputStream(conn.getInputStream());\n                tempFile = FileUtil.createTempFile();\n                FileOutputStream fos = new FileOutputStream(tempFile);\n                int bytesRead;\n                byte[] buffer = new byte[4096];\n                while ((bytesRead = in.read(buffer)) != -1) {\n                    fos.write(buffer, 0, bytesRead);\n                }\n                fos.close();\n                in.close();\n                System.out.println(\"HTTP下载文件结束，开始上传======\");\n                String mimeType = FileUtil.getMimeType(url.getPath());\n                ObjectMetadata objectMetadata = new ObjectMetadata();\n                objectMetadata.setContentLength(tempFile.length());\n                objectMetadata.setContentType(mimeType);\n                PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, FileUtil.getInputStream(tempFile),objectMetadata);\n                ossClient.putObject(putObjectRequest);\n                executeTime = dbStopwatch.elapsed(TimeUnit.SECONDS);\n                System.out.println(\"上传耗时：[\" + executeTime + \"]秒\");\n            } else {\n                log.error(\"文件无法下载:{}\", url);\n            }\n        } catch (OSSException e) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{} Error Message:{} Request ID:{} Host ID:{}\",\n                    e.getErrorCode(),\n                    e.getErrorMessage(),\n                    e.getRequestId(),\n                    e.getHostId());\n            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getErrorMessage());\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());\n        } finally {\n            // 使用完毕后删除临时文件\n            if (conn != null) {\n                conn.disconnect();\n            }\n            if (tempFile != null && !tempFile.delete()) {\n                log.info(\"无法删除临时文件:{}\", tempFile);\n            }\n        }\n    }\n\n    @Override\n    public void multipartUpload(String bucketName, String objectName, MultipartFile multipartFile) {\n        uploadFileLimit(objectName);\n        OSSClient ossClient = obtainClient();\n        try {\n            long fileLength = multipartFile.getSize();\n            InputStream inputStream = multipartFile.getInputStream();\n            // 创建InitiateMultipartUploadRequest对象。\n            InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest(bucketName, objectName);\n\n            // 如果需要在初始化分片时设置请求头，请参考以下示例代码。\n            ObjectMetadata metadata = new ObjectMetadata();\n            // metadata.setHeader(OSSHeaders.OSS_STORAGE_CLASS, StorageClass.Standard.toString());\n            // 指定该Object的网页缓存行为。\n            // metadata.setCacheControl(\"no-cache\");\n            // 指定该Object被下载时的名称。\n            // metadata.setContentDisposition(\"attachment;filename=oss_MultipartUpload.txt\");\n            // 指定该Object的内容编码格式。\n            // metadata.setContentEncoding(OSSConstants.DEFAULT_CHARSET_NAME);\n            // 指定过期时间，单位为毫秒。\n            // metadata.setHeader(HttpHeaders.EXPIRES, \"1000\");\n            // 指定初始化分片上传时是否覆盖同名Object。此处设置为true，表示禁止覆盖同名Object。\n            // metadata.setHeader(\"x-oss-forbid-overwrite\", \"true\");\n            // 指定上传该Object的每个part时使用的服务器端加密方式。\n            // metadata.setHeader(OSSHeaders.OSS_SERVER_SIDE_ENCRYPTION, ObjectMetadata.KMS_SERVER_SIDE_ENCRYPTION);\n            // 指定Object的加密算法。如果未指定此选项，表明Object使用AES256加密算法。\n            // metadata.setHeader(OSSHeaders.OSS_SERVER_SIDE_DATA_ENCRYPTION, ObjectMetadata.KMS_SERVER_SIDE_ENCRYPTION);\n            // 指定KMS托管的用户主密钥。\n            // metadata.setHeader(OSSHeaders.OSS_SERVER_SIDE_ENCRYPTION_KEY_ID, \"9468da86-3509-4f8d-a61e-6eab1eac****\");\n            // 指定Object的存储类型。\n            // metadata.setHeader(OSSHeaders.OSS_STORAGE_CLASS, StorageClass.Standard);\n            // 指定Object的对象标签，可同时设置多个标签。\n            // metadata.setHeader(OSSHeaders.OSS_TAGGING, \"a:1\");\n            // request.setObjectMetadata(metadata);\n            if (metadata.getContentType() == null) {\n                metadata.setContentType(Mimetypes.getInstance().getMimetype(multipartFile.getOriginalFilename(), objectName));\n            }\n            InitiateMultipartUploadResult upresult = ossClient.initiateMultipartUpload(request);\n            // 返回uploadId，它是分片上传事件的唯一标识。您可以根据该uploadId发起相关的操作，例如取消分片上传、查询分片上传等。\n            String uploadId = upresult.getUploadId();\n\n            // partETags是PartETag的集合。PartETag由分片的ETag和分片号组成。\n            List<PartETag> partTagList = new ArrayList<>();\n            // 每个分片的大小1 MB，用于计算文件有多少个分片。单位为字节。\n            final long partSize = 1024 * 1024L;\n            int partCount = (int) (fileLength / partSize);\n            if (fileLength % partSize != 0) {\n                partCount++;\n            }\n            // 遍历分片上传。\n            for (int i = 0; i < partCount; i++) {\n                long startPos = i * partSize;\n                long curPartSize = (i + 1 == partCount) ? (fileLength - startPos) : partSize;\n                // 跳过已经上传的分片。\n                inputStream.skip(startPos);\n                UploadPartRequest uploadPartRequest = new UploadPartRequest();\n                uploadPartRequest.setBucketName(bucketName);\n                uploadPartRequest.setKey(objectName);\n                uploadPartRequest.setUploadId(uploadId);\n                uploadPartRequest.setInputStream(inputStream);\n                // 设置分片大小。除了最后一个分片没有大小限制，其他的分片最小为100 KB。\n                uploadPartRequest.setPartSize(curPartSize);\n                // 设置分片号。每一个上传的分片都有一个分片号，取值范围是1~10000，如果超出此范围，OSS将返回InvalidArgument错误码。\n                uploadPartRequest.setPartNumber(i + 1);\n                // 每个分片不需要按顺序上传，甚至可以在不同客户端上传，OSS会按照分片号排序组成完整的文件。\n                UploadPartResult uploadPartResult = ossClient.uploadPart(uploadPartRequest);\n                // 每次上传分片之后，OSS的返回结果包含PartETag。PartETag将被保存在partETags中。\n                partTagList.add(uploadPartResult.getPartETag());\n            }\n\n\n            // 创建CompleteMultipartUploadRequest对象。\n            // 在执行完成分片上传操作时，需要提供所有有效的partETags。OSS收到提交的partETags后，会逐一验证每个分片的有效性。当所有的数据分片验证通过后，OSS将把这些分片组合成一个完整的文件。\n            CompleteMultipartUploadRequest completeMultipartUploadRequest =\n                    new CompleteMultipartUploadRequest(bucketName, objectName, uploadId, partTagList);\n\n            // 如果需要在完成分片上传的同时设置文件访问权限，请参考以下示例代码。\n            // completeMultipartUploadRequest.setObjectACL(CannedAccessControlList.Private);\n            // 指定是否列举当前UploadId已上传的所有Part。如果通过服务端List分片数据来合并完整文件时，以上CompleteMultipartUploadRequest中的partETags可为null。\n            // Map<String, String> headers = new HashMap<String, String>();\n            // 如果指定了x-oss-complete-all:yes，则OSS会列举当前UploadId已上传的所有Part，然后按照PartNumber的序号排序并执行CompleteMultipartUpload操作。\n            // 如果指定了x-oss-complete-all:yes，则不允许继续指定body，否则报错。\n            // headers.put(\"x-oss-complete-all\",\"yes\");\n            // completeMultipartUploadRequest.setHeaders(headers);\n            CompleteMultipartUploadResult completeMultipartUploadResult = ossClient.completeMultipartUpload(completeMultipartUploadRequest);\n            log.info(\"分片上传结果：{}\",completeMultipartUploadResult.getETag());\n        } catch (OSSException oe) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{}\\n\"\n                            + \"Error Message:{}\\n\"\n                            + \"Request ID:{}\\n\"\n                            + \"Host ID:{}\",\n                    oe.getErrorCode(),\n                    oe.getErrorMessage(),\n                    oe.getRequestId(),\n                    oe.getHostId());\n            throw new OssException(OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), oe.getErrorMessage());\n        } catch (ClientException ce) {\n            log.warn(\"Caught an ClientException, which means the client encountered \"\n                            + \"a serious internal problem while trying to communicate with OSS,\" +\n                            \"such as not being able to access the network.\\n \"\n                            + \"Error Message:{}\",\n                    ce.getMessage());\n            throw new OssException(OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), ce.getErrorMessage());\n        } catch (IOException e) {\n            throw new OssException(OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void removeObject(String bucketName, String objectName) {\n        OSSClient ossClient = obtainClient();\n        try {\n            ossClient.deleteObject(bucketName, objectName);\n        } catch (OSSException oe) {\n            log.error(\"Caught an OSSException, which means your request made it to OSS, \"\n                            + \"but was rejected with an error response for some reason.\\n\"\n                            + \"Error Code:{}\\n\"\n                            + \"Error Message:{}\\n\"\n                            + \"Request ID:{}\\n\"\n                            + \"Host ID:{}\",\n                    oe.getErrorCode(),\n                    oe.getErrorMessage(),\n                    oe.getRequestId(),\n                    oe.getHostId());\n            throw new OssException(OssErrorCode.DELETE_OBJECT_ERROR.getErrorCode(), oe.getErrorMessage());\n        } catch (ClientException ce) {\n            log.error(\"Caught an ClientException, which means the client encountered \"\n                            + \"a serious internal problem while trying to communicate with OSS,\" +\n                            \"such as not being able to access the network.\\n \"\n                            + \"Error Message:{}\",\n                    ce.getMessage());\n            throw new OssException(OssErrorCode.DELETE_OBJECT_ERROR.getErrorCode(), ce.getErrorMessage());\n        }\n    }\n\n    @Override\n    public void downloadFile(String bucketName, String objectName, Consumer<InputStream> consumer) {\n        OSSClient ossClient = obtainClient();\n        OSSObject ossObject = ossClient.getObject(bucketName, objectName);\n        try (InputStream in = ossObject.getObjectContent()) {\n            consumer.accept(in);\n        } catch (IOException e) {\n            throw new OssException(OssErrorCode.DOWNLOAD_OBJECT_ERROR, e);\n        }\n    }\n\n    @Override\n    public UrlBuilder getObjectPrefixUrl(String bucket) {\n        Configuration configInfo = obtainConfigInfo();\n        if (StringUtils.isNotBlank(configInfo.getDomain())) {\n            return UrlBuilder.ofHttp(configInfo.getDomain(), Charset.defaultCharset())\n                    .addPath(bucket);\n        } else {\n            return UrlBuilder.ofHttp(configInfo.getEndpoint(), Charset.defaultCharset())\n                    .addPath(bucket);\n        }\n    }\n\n    @Override\n    public void setBucketPolicy(String bucket, BucketPolicyEnum policy) {\n\n    }\n\n    @Override\n    public void showdown() {\n        OSSClient ossClient = obtainClient();\n        ossClient.shutdown();\n    }\n}\n
+===================================================================
+diff --git a/sparkzxl-oss/sparkzxl-oss-executor-aliyun-starter/src/main/java/com/github/sparkzxl/oss/executor/AliYunExecutor.java b/sparkzxl-oss/sparkzxl-oss-executor-aliyun-starter/src/main/java/com/github/sparkzxl/oss/executor/AliYunExecutor.java
+--- a/sparkzxl-oss/sparkzxl-oss-executor-aliyun-starter/src/main/java/com/github/sparkzxl/oss/executor/AliYunExecutor.java	
++++ b/sparkzxl-oss/sparkzxl-oss-executor-aliyun-starter/src/main/java/com/github/sparkzxl/oss/executor/AliYunExecutor.java	
+@@ -13,13 +13,17 @@
+ import com.github.sparkzxl.core.util.DateUtils;
+ import com.github.sparkzxl.core.util.TimeUtil;
+ import com.github.sparkzxl.oss.client.OssClient;
++import com.github.sparkzxl.oss.entity.FileUploadInfo;
+ import com.github.sparkzxl.oss.entity.OssObject;
++import com.github.sparkzxl.oss.entity.UploadUrlsInfo;
+ import com.github.sparkzxl.oss.enums.BucketPolicyEnum;
+ import com.github.sparkzxl.oss.properties.Configuration;
+ import com.github.sparkzxl.oss.support.OssErrorCode;
+ import com.github.sparkzxl.oss.support.OssException;
+ import com.github.sparkzxl.oss.utils.OssUtils;
+ import com.google.common.base.Stopwatch;
++import com.google.common.collect.HashMultimap;
++import com.google.common.collect.Lists;
+ import lombok.extern.slf4j.Slf4j;
+ import org.apache.commons.lang3.StringUtils;
+ import org.springframework.web.multipart.MultipartFile;
+@@ -156,7 +160,7 @@
+             ObjectMetadata objectMetadata = new ObjectMetadata();
+             objectMetadata.setContentLength(multipartFile.getSize());
+             objectMetadata.setContentType(multipartFile.getContentType());
+-            PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, multipartFile.getInputStream(),objectMetadata);
++            PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, multipartFile.getInputStream(), objectMetadata);
+             ossClient.putObject(putObjectRequest);
+         } catch (OSSException e) {
+             log.error("Caught an OSSException, which means your request made it to OSS, "
+@@ -182,7 +186,7 @@
+             ObjectMetadata objectMetadata = new ObjectMetadata();
+             objectMetadata.setContentLength(tempFile.length());
+             objectMetadata.setContentType(mimeType);
+-            PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, FileUtil.getInputStream(tempFile),objectMetadata);
++            PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, FileUtil.getInputStream(tempFile), objectMetadata);
+             ossClient.putObject(putObjectRequest);
+         } catch (OSSException e) {
+             log.warn("Caught an OSSException, which means your request made it to OSS, "
+@@ -228,7 +232,7 @@
+                 ObjectMetadata objectMetadata = new ObjectMetadata();
+                 objectMetadata.setContentLength(tempFile.length());
+                 objectMetadata.setContentType(mimeType);
+-                PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, FileUtil.getInputStream(tempFile),objectMetadata);
++                PutObjectRequest putObjectRequest = new PutObjectRequest(bucketName, objectName, FileUtil.getInputStream(tempFile), objectMetadata);
+                 ossClient.putObject(putObjectRequest);
+                 executeTime = dbStopwatch.elapsed(TimeUnit.SECONDS);
+                 System.out.println("上传耗时：[" + executeTime + "]秒");
+@@ -342,7 +346,7 @@
+             // headers.put("x-oss-complete-all","yes");
+             // completeMultipartUploadRequest.setHeaders(headers);
+             CompleteMultipartUploadResult completeMultipartUploadResult = ossClient.completeMultipartUpload(completeMultipartUploadRequest);
+-            log.info("分片上传结果：{}",completeMultipartUploadResult.getETag());
++            log.info("分片上传结果：{}", completeMultipartUploadResult.getETag());
+         } catch (OSSException oe) {
+             log.error("Caught an OSSException, which means your request made it to OSS, "
+                             + "but was rejected with an error response for some reason.\n"
+@@ -367,6 +371,74 @@
+         }
+     }
+ 
++    @Override
++    public UploadUrlsInfo initMultiPartUpload(FileUploadInfo fileUploadInfo, String bucketName, String objectName) {
++        OSSClient ossClient = obtainClient();
++        Integer chunkCount = fileUploadInfo.getChunkCount();
++        String contentType = fileUploadInfo.getContentType();
++        String uploadId = fileUploadInfo.getUploadId();
++        log.info("文件<{}> - 分片<{}> 初始化分片上传数据 请求头 {}", objectName, chunkCount, contentType);
++        UploadUrlsInfo uploadUrlsInfo = new UploadUrlsInfo();
++        try {
++            HashMultimap<String, String> headers = HashMultimap.create();
++            if (StringUtils.isEmpty(contentType)) {
++                contentType = "application/octet-stream";
++            }
++            headers.put("Content-Type", contentType);
++            // 如果初始化时有 uploadId，说明是断点续传，不能重新生成 uploadId
++            if (StringUtils.isEmpty(fileUploadInfo.getUploadId())) {
++                InitiateMultipartUploadRequest request = new InitiateMultipartUploadRequest(bucketName, objectName);
++                ObjectMetadata objectMetadata = new ObjectMetadata();
++                objectMetadata.setContentType(contentType);
++                request.setObjectMetadata(objectMetadata);
++                InitiateMultipartUploadResult initiateMultipartUploadResult = ossClient.initiateMultipartUpload(request);
++                uploadId = initiateMultipartUploadResult.getUploadId();
++            }
++            uploadUrlsInfo.setUploadId(uploadId);
++            List<String> partList = new ArrayList<>();
++            for (int i = 1; i <= chunkCount; i++) {
++                Date expiration = new Date(new Date().getTime() + 3600 * 1000L);
++                GeneratePresignedUrlRequest request = new GeneratePresignedUrlRequest(bucketName, objectName, HttpMethod.PUT);
++                // 设置过期时间。
++                request.setExpiration(expiration);
++                request.addQueryParameter("uploadId", uploadId);
++                request.addQueryParameter("partNumber", String.valueOf(i));
++                URL generatePresignedUrl = ossClient.generatePresignedUrl(request);
++                String uploadUrl = generatePresignedUrl.toString();
++                partList.add(uploadUrl);
++            }
++            log.info("文件初始化分片成功");
++            uploadUrlsInfo.setUrls(partList);
++            return uploadUrlsInfo;
++        } catch (Exception e) {
++            log.error("初始化分片上传失败: {}", e.getMessage());
++            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());
++        }
++    }
++
++    @Override
++    public boolean mergeMultipartUpload(String bucketName, String objectName, String uploadId) {
++        OSSClient ossClient = obtainClient();
++        try {
++            // 合并分片，与上传分片不在同一个系统。此时，您需要先列举分片，然后再合并分片。
++            ListPartsRequest listPartsRequest = new ListPartsRequest(bucketName, objectName, uploadId);
++            PartListing partListing = ossClient.listParts(listPartsRequest);
++
++            List<PartETag> parteTags = Lists.newArrayList();
++            // 遍历分片，并填充partETags。
++            for (PartSummary part : partListing.getParts()) {
++                parteTags.add(new PartETag(part.getPartNumber(), part.getETag()));
++            }
++            CompleteMultipartUploadRequest completeMultipartUploadRequest =
++                    new CompleteMultipartUploadRequest(bucketName, objectName, uploadId, parteTags);
++            CompleteMultipartUploadResult completeMultipartUploadResult = ossClient.completeMultipartUpload(completeMultipartUploadRequest);
++            log.info("合并分片成功，上传分片完成.uploadId：{}{}", uploadId, completeMultipartUploadResult.getETag());
++        } catch (Exception e) {
++            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());
++        }
++        return true;
++    }
++
+     @Override
+     public void removeObject(String bucketName, String objectName) {
+         OSSClient ossClient = obtainClient();
+Index: sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/client/MinioOssClient.java
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>package com.github.sparkzxl.oss.client;\n\nimport com.github.sparkzxl.oss.properties.Configuration;\nimport com.github.sparkzxl.spi.Join;\nimport io.minio.MinioClient;\nimport lombok.Getter;\nimport lombok.Setter;\n\n/**\n * description: MinioOssClient\n *\n * @author zhouxinlei\n * @since 2022-10-12 09:14:42\n */\n@Setter\n@Join\npublic class MinioOssClient implements OssClient<MinioClient> {\n\n    private MinioClient client;\n    private Configuration configuration;\n\n    public MinioOssClient() {\n    }\n\n    @Override\n    public OssClient<MinioClient> init(Configuration configuration) {\n        this.configuration = configuration;\n        this.client = MinioClient.builder().endpoint(configuration.getEndpoint())\n                .credentials(configuration.getAccessKey(), configuration.getSecretKey())\n                .build();\n        return this;\n    }\n\n    @Override\n    public MinioClient getClient() {\n        return this.client;\n    }\n\n    @Override\n    public Configuration getConfiguration() {\n        return configuration;\n    }\n}\n
+===================================================================
+diff --git a/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/client/MinioOssClient.java b/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/client/MinioOssClient.java
+--- a/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/client/MinioOssClient.java	
++++ b/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/client/MinioOssClient.java	
+@@ -2,8 +2,7 @@
+ 
+ import com.github.sparkzxl.oss.properties.Configuration;
+ import com.github.sparkzxl.spi.Join;
+-import io.minio.MinioClient;
+-import lombok.Getter;
++import io.minio.MinioAsyncClient;
+ import lombok.Setter;
+ 
+ /**
+@@ -14,25 +13,26 @@
+  */
+ @Setter
+ @Join
+-public class MinioOssClient implements OssClient<MinioClient> {
++public class MinioOssClient implements OssClient<CustomMinioClient> {
+ 
+-    private MinioClient client;
++    private CustomMinioClient client;
+     private Configuration configuration;
+ 
+     public MinioOssClient() {
+     }
+ 
+     @Override
+-    public OssClient<MinioClient> init(Configuration configuration) {
++    public OssClient<CustomMinioClient> init(Configuration configuration) {
+         this.configuration = configuration;
+-        this.client = MinioClient.builder().endpoint(configuration.getEndpoint())
++        MinioAsyncClient minioAsyncClient = MinioAsyncClient.builder().endpoint(configuration.getEndpoint())
+                 .credentials(configuration.getAccessKey(), configuration.getSecretKey())
+                 .build();
++        client = new CustomMinioClient(minioAsyncClient);
+         return this;
+     }
+ 
+     @Override
+-    public MinioClient getClient() {
++    public CustomMinioClient getClient() {
+         return this.client;
+     }
+ 
+Index: sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/executor/MinioExecutor.java
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>package com.github.sparkzxl.oss.executor;\n\nimport cn.hutool.core.exceptions.ExceptionUtil;\nimport cn.hutool.core.io.FileUtil;\nimport cn.hutool.core.net.url.UrlBuilder;\nimport cn.hutool.core.util.URLUtil;\nimport com.github.sparkzxl.core.util.TimeUtil;\nimport com.github.sparkzxl.oss.client.OssClient;\nimport com.github.sparkzxl.oss.entity.OssObject;\nimport com.github.sparkzxl.oss.enums.BucketPolicyEnum;\nimport com.github.sparkzxl.oss.properties.Configuration;\nimport com.github.sparkzxl.oss.support.OssErrorCode;\nimport com.github.sparkzxl.oss.support.OssException;\nimport com.github.sparkzxl.oss.utils.OssUtils;\nimport com.google.common.base.Stopwatch;\nimport io.minio.*;\nimport io.minio.errors.*;\nimport lombok.extern.slf4j.Slf4j;\nimport org.apache.commons.lang3.StringUtils;\nimport org.springframework.web.multipart.MultipartFile;\n\nimport java.io.*;\nimport java.net.HttpURLConnection;\nimport java.net.URL;\nimport java.nio.charset.Charset;\nimport java.security.InvalidKeyException;\nimport java.security.NoSuchAlgorithmException;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.TimeUnit;\nimport java.util.function.Consumer;\n\n/**\n * description: minio 执行器\n *\n * @author zhouxinlei\n * @since 2022-05-03 16:54:27\n */\n@Slf4j\npublic class MinioExecutor extends AbstractOssExecutor<MinioClient> {\n\n    /**\n     * 桶占位符\n     */\n    private static final String BUCKET_PARAM = \"${bucket}\";\n    /**\n     * bucket权限-只读\n     */\n    private static final String READ_ONLY = \"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":{\\\"AWS\\\":[\\\"*\\\"]},\\\"Action\\\":[\\\"s3:GetBucketLocation\\\",\\\"s3:ListBucket\\\"],\\\"Resource\\\":[\\\"arn:aws:s3:::\" + BUCKET_PARAM + \"\\\"]},{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":{\\\"AWS\\\":[\\\"*\\\"]},\\\"Action\\\":[\\\"s3:GetObject\\\"],\\\"Resource\\\":[\\\"arn:aws:s3:::\" + BUCKET_PARAM + \"/*\\\"]}]}\";\n    /**\n     * bucket权限-只读\n     */\n    private static final String WRITE_ONLY = \"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":{\\\"AWS\\\":[\\\"*\\\"]},\\\"Action\\\":[\\\"s3:GetBucketLocation\\\",\\\"s3:ListBucketMultipartUploads\\\"],\\\"Resource\\\":[\\\"arn:aws:s3:::\" + BUCKET_PARAM + \"\\\"]},{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":{\\\"AWS\\\":[\\\"*\\\"]},\\\"Action\\\":[\\\"s3:AbortMultipartUpload\\\",\\\"s3:DeleteObject\\\",\\\"s3:ListMultipartUploadParts\\\",\\\"s3:PutObject\\\"],\\\"Resource\\\":[\\\"arn:aws:s3:::\" + BUCKET_PARAM + \"/*\\\"]}]}\";\n    /**\n     * bucket权限-读写\n     */\n    private static final String READ_WRITE = \"{\\\"Version\\\":\\\"2012-10-17\\\",\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":{\\\"AWS\\\":[\\\"*\\\"]},\\\"Action\\\":[\\\"s3:GetBucketLocation\\\",\\\"s3:ListBucket\\\",\\\"s3:ListBucketMultipartUploads\\\"],\\\"Resource\\\":[\\\"arn:aws:s3:::\" + BUCKET_PARAM + \"\\\"]},{\\\"Effect\\\":\\\"Allow\\\",\\\"Principal\\\":{\\\"AWS\\\":[\\\"*\\\"]},\\\"Action\\\":[\\\"s3:DeleteObject\\\",\\\"s3:GetObject\\\",\\\"s3:ListMultipartUploadParts\\\",\\\"s3:PutObject\\\",\\\"s3:AbortMultipartUpload\\\"],\\\"Resource\\\":[\\\"arn:aws:s3:::\" + BUCKET_PARAM + \"/*\\\"]}]}\";\n\n    public MinioExecutor(OssClient<MinioClient> client) {\n        super(client);\n    }\n\n    @Override\n    public void createBucket(String bucketName) {\n        MinioClient minioClient = obtainClient();\n        try {\n            boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());\n            if (!found) {\n                minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());\n            } else {\n                log.info(\"bucket [{}] already exists.\", bucketName);\n            }\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.CREATE_BUCKET_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void removeBucket(String bucketName) {\n        MinioClient minioClient = obtainClient();\n        try {\n            minioClient.removeBucket(RemoveBucketArgs.builder().bucket(bucketName).build());\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.DELETE_BUCKET_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public String getObjectUrl(String bucketName, String objectName, Integer expire) {\n        MinioClient minioClient = obtainClient();\n        String objectUrl;\n        try {\n            objectUrl = minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder().bucket(bucketName).object(objectName).expiry(expire).build());\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.GET_OBJECT_INFO_ERROR.getErrorCode(), e.getMessage());\n        }\n        Configuration configInfo = obtainConfigInfo();\n        return OssUtils.replaceHttpDomain(objectUrl, configInfo.getDomain());\n    }\n\n    @Override\n    public String getObjectUrl(String bucketName, String objectName) {\n        return URLUtil.decode(getObjectPrefixUrl(bucketName).addPath(objectName).build());\n    }\n\n    @Override\n    public OssObject getObjectInfo(String bucketName, String objectName) {\n        MinioClient minioClient = obtainClient();\n        try {\n            GetObjectResponse minioClientObject = minioClient.getObject(GetObjectArgs.builder().bucket(bucketName).object(objectName).build());\n            OssObject ossObject = new OssObject();\n            ossObject.setBucketName(minioClientObject.bucket());\n            ossObject.setKey(minioClientObject.object());\n            ossObject.setObjectContent(minioClientObject);\n            return ossObject;\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.GET_OBJECT_INFO_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public boolean exists(String bucketName, String objectName) {\n        MinioClient minioClient = obtainClient();\n        try {\n            StatObjectResponse stat = minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());\n            return stat != null && stat.lastModified() != null;\n        } catch (ErrorResponseException e) {\n            throw new RuntimeException(e);\n        } catch (InsufficientDataException | InternalException | ServerException | InvalidKeyException |\n                 InvalidResponseException | IOException | NoSuchAlgorithmException | XmlParserException e) {\n            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void putObject(String bucketName, String objectName, MultipartFile multipartFile) {\n        uploadFileLimit(objectName);\n        MinioClient minioClient = obtainClient();\n        try {\n            PutObjectArgs putObjectArgs = PutObjectArgs.builder()\n                    .bucket(bucketName)\n                    .object(objectName)\n                    .stream(multipartFile.getInputStream(), multipartFile.getSize(), PutObjectArgs.MAX_PART_SIZE)\n                    .contentType(multipartFile.getContentType()\n                    ).build();\n            minioClient.putObject(putObjectArgs);\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void putObject(String bucketName, String objectName, String filePath) {\n        uploadFileLimit(objectName);\n        MinioClient minioClient = obtainClient();\n        File tempFile = new File(filePath);\n        try {\n            long fileSize = tempFile.length();\n            String mimeType = FileUtil.getType(tempFile);\n            PutObjectArgs putObjectArgs = PutObjectArgs.builder()\n                    .bucket(bucketName)\n                    .object(objectName).stream(FileUtil.getInputStream(tempFile), fileSize, -1)\n                    .contentType(mimeType)\n                    .build();\n            minioClient.putObject(putObjectArgs);\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void putObject(String bucketName, String objectName, URL url) {\n        uploadFileLimit(objectName);\n        MinioClient minioClient = obtainClient();\n        long executeTime;\n        Stopwatch dbStopwatch = Stopwatch.createStarted();\n        File tempFile = null;\n        HttpURLConnection conn = null;\n        try {\n            conn = (HttpURLConnection) url.openConnection();\n            System.out.println(\"HTTP下载文件开始======\");\n            long millis = TimeUtil.toMillis(5, TimeUnit.SECONDS);\n            conn.setConnectTimeout((int) millis);\n            int responseCode = conn.getResponseCode();\n            if (responseCode == HttpURLConnection.HTTP_OK) {\n                BufferedInputStream in = new BufferedInputStream(conn.getInputStream());\n                tempFile = FileUtil.createTempFile();\n                FileOutputStream fos = new FileOutputStream(tempFile);\n                int bytesRead;\n                byte[] buffer = new byte[4096];\n                while ((bytesRead = in.read(buffer)) != -1) {\n                    fos.write(buffer, 0, bytesRead);\n                }\n                fos.close();\n                in.close();\n                System.out.println(\"HTTP下载文件结束，开始上传======\");\n                long fileSize = tempFile.length();\n                String mimeType = FileUtil.getMimeType(url.getPath());\n                PutObjectArgs putObjectArgs = PutObjectArgs.builder()\n                        .bucket(bucketName)\n                        .object(objectName)\n                        .stream(FileUtil.getInputStream(tempFile), fileSize, -1)\n                        .contentType(mimeType)\n                        .build();\n                minioClient.putObject(putObjectArgs);\n                executeTime = dbStopwatch.elapsed(TimeUnit.SECONDS);\n                System.out.println(\"上传耗时：[\" + executeTime + \"]秒\");\n            } else {\n                log.error(\"文件无法下载:{}\", url);\n            }\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getMessage());\n        } finally {\n            // 使用完毕后删除临时文件\n            if (conn != null) {\n                conn.disconnect();\n            }\n            if (tempFile != null && !tempFile.delete()) {\n                log.info(\"无法删除临时文件:{}\", tempFile);\n            }\n        }\n    }\n\n    @Override\n    public void multipartUpload(String bucketName, String objectName, MultipartFile multipartFile) {\n        uploadFileLimit(objectName);\n        MinioClient minioClient = obtainClient();\n        try {\n            List<SnowballObject> snowballObjects = new ArrayList<>();\n            InputStream inputStream = multipartFile.getInputStream();\n            // 计算文件有多少个分片。\n            // 1MB\n            final long partSize = 1024 * 1024L;\n            long fileLength = multipartFile.getSize();\n            int partCount = (int) (fileLength / partSize);\n            if (fileLength % partSize != 0) {\n                partCount++;\n            }\n            // 遍历分片上传。\n            for (int i = 0; i < partCount; i++) {\n                long startPos = i * partSize;\n                long curPartSize = (i + 1 == partCount) ? (fileLength - startPos) : partSize;\n                // 跳过已经上传的分片。\n                inputStream.skip(startPos);\n                SnowballObject snowballObject = new SnowballObject(objectName, inputStream, curPartSize, null);\n                snowballObjects.add(snowballObject);\n            }\n            log.info(\"objectName [{}] upload started\", objectName);\n            minioClient.uploadSnowballObjects(UploadSnowballObjectsArgs.builder().bucket(bucketName).object(objectName).objects(snowballObjects).build());\n            log.info(\"objectName [{}] upload complete\", objectName);\n        } catch (Exception e) {\n            log.error(\"上传minio失败：{}\", ExceptionUtil.stacktraceToString(e));\n            throw new OssException(OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void removeObject(String bucketName, String objectName) {\n        MinioClient minioClient = obtainClient();\n        try {\n            minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.DELETE_OBJECT_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void downloadFile(String bucketName, String objectName, Consumer<InputStream> consumer) {\n        MinioClient minioClient = obtainClient();\n        try (InputStream in = minioClient.getObject(GetObjectArgs.builder().bucket(bucketName).object(objectName).build())) {\n            consumer.accept(in);\n        } catch (ErrorResponseException | InsufficientDataException | InternalException | ServerException |\n                 InvalidKeyException | InvalidResponseException | IOException | NoSuchAlgorithmException |\n                 XmlParserException e) {\n            throw new OssException(OssErrorCode.DOWNLOAD_OBJECT_ERROR, e);\n        }\n    }\n\n    @Override\n    public UrlBuilder getObjectPrefixUrl(String bucket) {\n        Configuration configInfo = obtainConfigInfo();\n        if (StringUtils.isNotBlank(configInfo.getDomain())) {\n            return UrlBuilder.ofHttp(configInfo.getDomain(), Charset.defaultCharset()).addPath(bucket);\n        } else {\n            return UrlBuilder.ofHttp(configInfo.getEndpoint(), Charset.defaultCharset()).addPath(bucket);\n        }\n    }\n\n    @Override\n    public void setBucketPolicy(String bucket, BucketPolicyEnum policy) {\n        MinioClient minioClient = obtainClient();\n        try {\n            switch (policy) {\n                case READ_ONLY:\n                    minioClient.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucket).config(READ_ONLY.replace(BUCKET_PARAM, bucket)).build());\n                    break;\n                case WRITE_ONLY:\n                    minioClient.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucket).config(WRITE_ONLY.replace(BUCKET_PARAM, bucket)).build());\n                    break;\n                case READ_WRITE:\n                    minioClient.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucket).config(READ_WRITE.replace(BUCKET_PARAM, bucket)).build());\n                    break;\n                default:\n                    break;\n            }\n        } catch (Exception e) {\n            throw new OssException(OssErrorCode.SET_BUCKET_POLICY_ERROR.getErrorCode(), e.getMessage());\n        }\n    }\n\n    @Override\n    public void showdown() {\n    }\n}\n
+===================================================================
+diff --git a/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/executor/MinioExecutor.java b/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/executor/MinioExecutor.java
+--- a/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/executor/MinioExecutor.java	
++++ b/sparkzxl-oss/sparkzxl-oss-executor-minio-starter/src/main/java/com/github/sparkzxl/oss/executor/MinioExecutor.java	
+@@ -5,28 +5,38 @@
+ import cn.hutool.core.net.url.UrlBuilder;
+ import cn.hutool.core.util.URLUtil;
+ import com.github.sparkzxl.core.util.TimeUtil;
++import com.github.sparkzxl.oss.client.CustomMinioClient;
+ import com.github.sparkzxl.oss.client.OssClient;
++import com.github.sparkzxl.oss.entity.FileUploadInfo;
+ import com.github.sparkzxl.oss.entity.OssObject;
++import com.github.sparkzxl.oss.entity.UploadUrlsInfo;
+ import com.github.sparkzxl.oss.enums.BucketPolicyEnum;
+ import com.github.sparkzxl.oss.properties.Configuration;
+ import com.github.sparkzxl.oss.support.OssErrorCode;
+ import com.github.sparkzxl.oss.support.OssException;
+ import com.github.sparkzxl.oss.utils.OssUtils;
+ import com.google.common.base.Stopwatch;
++import com.google.common.collect.HashMultimap;
+ import io.minio.*;
+-import io.minio.errors.*;
++import io.minio.http.Method;
++import io.minio.messages.Part;
+ import lombok.extern.slf4j.Slf4j;
+ import org.apache.commons.lang3.StringUtils;
++import org.jetbrains.annotations.NotNull;
+ import org.springframework.web.multipart.MultipartFile;
+ 
+-import java.io.*;
++import java.io.BufferedInputStream;
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.InputStream;
+ import java.net.HttpURLConnection;
+ import java.net.URL;
+ import java.nio.charset.Charset;
+-import java.security.InvalidKeyException;
+-import java.security.NoSuchAlgorithmException;
+ import java.util.ArrayList;
++import java.util.HashMap;
+ import java.util.List;
++import java.util.Map;
++import java.util.concurrent.CompletableFuture;
+ import java.util.concurrent.TimeUnit;
+ import java.util.function.Consumer;
+ 
+@@ -37,7 +47,7 @@
+  * @since 2022-05-03 16:54:27
+  */
+ @Slf4j
+-public class MinioExecutor extends AbstractOssExecutor<MinioClient> {
++public class MinioExecutor extends AbstractOssExecutor<CustomMinioClient> {
+ 
+     /**
+      * 桶占位符
+@@ -56,15 +66,16 @@
+      */
+     private static final String READ_WRITE = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetBucketLocation\",\"s3:ListBucket\",\"s3:ListBucketMultipartUploads\"],\"Resource\":[\"arn:aws:s3:::" + BUCKET_PARAM + "\"]},{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:DeleteObject\",\"s3:GetObject\",\"s3:ListMultipartUploadParts\",\"s3:PutObject\",\"s3:AbortMultipartUpload\"],\"Resource\":[\"arn:aws:s3:::" + BUCKET_PARAM + "/*\"]}]}";
+ 
+-    public MinioExecutor(OssClient<MinioClient> client) {
++    public MinioExecutor(OssClient<CustomMinioClient> client) {
+         super(client);
+     }
+ 
+     @Override
+     public void createBucket(String bucketName) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+-            boolean found = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
++            CompletableFuture<Boolean> bucketedExists = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
++            Boolean found = bucketedExists.get(5, TimeUnit.SECONDS);
+             if (!found) {
+                 minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());
+             } else {
+@@ -77,7 +88,7 @@
+ 
+     @Override
+     public void removeBucket(String bucketName) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+             minioClient.removeBucket(RemoveBucketArgs.builder().bucket(bucketName).build());
+         } catch (Exception e) {
+@@ -87,7 +98,7 @@
+ 
+     @Override
+     public String getObjectUrl(String bucketName, String objectName, Integer expire) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         String objectUrl;
+         try {
+             objectUrl = minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder().bucket(bucketName).object(objectName).expiry(expire).build());
+@@ -105,9 +116,10 @@
+ 
+     @Override
+     public OssObject getObjectInfo(String bucketName, String objectName) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+-            GetObjectResponse minioClientObject = minioClient.getObject(GetObjectArgs.builder().bucket(bucketName).object(objectName).build());
++            CompletableFuture<GetObjectResponse> getObjectResponseCompletableFuture = minioClient.getObject(GetObjectArgs.builder().bucket(bucketName).object(objectName).build());
++            GetObjectResponse minioClientObject = getObjectResponseCompletableFuture.get();
+             OssObject ossObject = new OssObject();
+             ossObject.setBucketName(minioClientObject.bucket());
+             ossObject.setKey(minioClientObject.object());
+@@ -120,14 +132,16 @@
+ 
+     @Override
+     public boolean exists(String bucketName, String objectName) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+-            StatObjectResponse stat = minioClient.statObject(StatObjectArgs.builder().bucket(bucketName).object(objectName).build());
++            CompletableFuture<StatObjectResponse> completableFuture = minioClient.statObject(
++                    StatObjectArgs.builder()
++                            .bucket(bucketName)
++                            .object(objectName)
++                            .build());
++            StatObjectResponse stat = completableFuture.get();
+             return stat != null && stat.lastModified() != null;
+-        } catch (ErrorResponseException e) {
+-            throw new RuntimeException(e);
+-        } catch (InsufficientDataException | InternalException | ServerException | InvalidKeyException |
+-                 InvalidResponseException | IOException | NoSuchAlgorithmException | XmlParserException e) {
++        } catch (Exception e) {
+             throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());
+         }
+     }
+@@ -135,7 +149,7 @@
+     @Override
+     public void putObject(String bucketName, String objectName, MultipartFile multipartFile) {
+         uploadFileLimit(objectName);
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+             PutObjectArgs putObjectArgs = PutObjectArgs.builder()
+                     .bucket(bucketName)
+@@ -152,7 +166,7 @@
+     @Override
+     public void putObject(String bucketName, String objectName, String filePath) {
+         uploadFileLimit(objectName);
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         File tempFile = new File(filePath);
+         try {
+             long fileSize = tempFile.length();
+@@ -171,7 +185,7 @@
+     @Override
+     public void putObject(String bucketName, String objectName, URL url) {
+         uploadFileLimit(objectName);
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         long executeTime;
+         Stopwatch dbStopwatch = Stopwatch.createStarted();
+         File tempFile = null;
+@@ -224,7 +238,7 @@
+     @Override
+     public void multipartUpload(String bucketName, String objectName, MultipartFile multipartFile) {
+         uploadFileLimit(objectName);
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+             List<SnowballObject> snowballObjects = new ArrayList<>();
+             InputStream inputStream = multipartFile.getInputStream();
+@@ -254,9 +268,93 @@
+         }
+     }
+ 
++    @Override
++    public UploadUrlsInfo initMultiPartUpload(FileUploadInfo fileUploadInfo, String bucketName, String objectName) {
++        CustomMinioClient minioClient = obtainClient();
++        Integer chunkCount = fileUploadInfo.getChunkCount();
++        String contentType = fileUploadInfo.getContentType();
++        String uploadId = fileUploadInfo.getUploadId();
++        log.info("文件<{}> - 分片<{}> 初始化分片上传数据 请求头 {}", objectName, chunkCount, contentType);
++        UploadUrlsInfo uploadUrlsInfo = new UploadUrlsInfo();
++        try {
++            HashMultimap<String, String> headers = HashMultimap.create();
++            if (StringUtils.isEmpty(contentType)) {
++                contentType = "application/octet-stream";
++            }
++            headers.put("Content-Type", contentType);
++            // 如果初始化时有 uploadId，说明是断点续传，不能重新生成 uploadId
++            if (StringUtils.isEmpty(fileUploadInfo.getUploadId())) {
++                uploadId = minioClient.initMultiPartUpload(bucketName, null, objectName, headers, null);
++            }
++            uploadUrlsInfo.setUploadId(uploadId);
++
++            List<String> partList = new ArrayList<>();
++            Map<String, String> reqParams = new HashMap<>();
++            reqParams.put("uploadId", uploadId);
++            for (int i = 1; i <= chunkCount; i++) {
++                reqParams.put("partNumber", String.valueOf(i));
++                String uploadUrl = minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
++                        .method(Method.PUT)
++                        .bucket(bucketName)
++                        .object(objectName)
++                        .expiry(1, TimeUnit.HOURS)
++                        .extraQueryParams(reqParams)
++                        .build());
++                partList.add(uploadUrl);
++            }
++            log.info("文件初始化分片成功");
++            uploadUrlsInfo.setUrls(partList);
++            return uploadUrlsInfo;
++        } catch (Exception e) {
++            log.error("初始化分片上传失败: {}", e.getMessage());
++            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());
++        }
++    }
++
++    @Override
++    public boolean mergeMultipartUpload(String bucketName, String objectName, String uploadId) {
++        CustomMinioClient minioClient = obtainClient();
++        log.info("通过 <{}-{}-{}> 合并<分片上传>数据", objectName, uploadId, bucketName);
++        // 获取所有分片
++        try {
++            List<Part> partsList = getParts(bucketName, objectName, uploadId);
++            Part[] parts = new Part[partsList.size()];
++            int partNumber = 1;
++            for (Part part : partsList) {
++                parts[partNumber - 1] = new Part(partNumber, part.etag());
++                partNumber++;
++            }
++            // 合并分片
++            minioClient.mergeMultipartUpload(bucketName, null, objectName, uploadId, parts, null, null);
++        } catch (Exception e) {
++            throw new OssException(OssErrorCode.OSS_ERROR.getErrorCode(), e.getMessage());
++        }
++        return true;
++    }
++
++    @NotNull
++    private List<Part> getParts(String bucketName, String objectName, String uploadId) throws Exception {
++        CustomMinioClient minioClient = obtainClient();
++        int partNumberMarker = 0;
++        boolean isTruncated = true;
++        List<Part> parts = new ArrayList<>();
++        while (isTruncated) {
++            ListPartsResponse partResult = minioClient.listMultipart(bucketName, null, objectName, 1000, partNumberMarker, uploadId, null, null);
++            parts.addAll(partResult.result().partList());
++            // 检查是否还有更多分片
++            isTruncated = partResult.result().isTruncated();
++            if (isTruncated) {
++                // 更新partNumberMarker以获取下一页的分片数据
++                partNumberMarker = partResult.result().nextPartNumberMarker();
++            }
++        }
++        return parts;
++    }
++
++
+     @Override
+     public void removeObject(String bucketName, String objectName) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+             minioClient.removeObject(RemoveObjectArgs.builder().bucket(bucketName).object(objectName).build());
+         } catch (Exception e) {
+@@ -266,12 +364,12 @@
+ 
+     @Override
+     public void downloadFile(String bucketName, String objectName, Consumer<InputStream> consumer) {
+-        MinioClient minioClient = obtainClient();
+-        try (InputStream in = minioClient.getObject(GetObjectArgs.builder().bucket(bucketName).object(objectName).build())) {
+-            consumer.accept(in);
+-        } catch (ErrorResponseException | InsufficientDataException | InternalException | ServerException |
+-                 InvalidKeyException | InvalidResponseException | IOException | NoSuchAlgorithmException |
+-                 XmlParserException e) {
++        CustomMinioClient minioClient = obtainClient();
++        try {
++            CompletableFuture<GetObjectResponse> responseCompletableFuture = minioClient.getObject(GetObjectArgs.builder().bucket(bucketName).object(objectName).build());
++            GetObjectResponse objectResponse = responseCompletableFuture.get();
++            consumer.accept(objectResponse);
++        } catch (Exception e) {
+             throw new OssException(OssErrorCode.DOWNLOAD_OBJECT_ERROR, e);
+         }
+     }
+@@ -288,7 +386,7 @@
+ 
+     @Override
+     public void setBucketPolicy(String bucket, BucketPolicyEnum policy) {
+-        MinioClient minioClient = obtainClient();
++        CustomMinioClient minioClient = obtainClient();
+         try {
+             switch (policy) {
+                 case READ_ONLY:
