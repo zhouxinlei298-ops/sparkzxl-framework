@@ -49,31 +49,16 @@ public class OssDefaultClientResolverTest {
     }
 
     @Test
-    public void rejectsSingleYamlClientWithoutClientId() {
-        try {
-            new OssDefaultClientResolver(yamlProperties(config(""))).requireClientId();
-            fail("must reject missing client-id");
-        } catch (IllegalStateException e) {
-            assertTrue(e.getMessage().contains("client-id"));
-        }
-    }
-
-    @Test
-    public void rejectsMultipleYamlClientsWithoutExplicitProperty() {
+    public void resolvesFirstYamlClientWhenMultiple() {
         OssProperties properties = yamlProperties(config("client-a"), config("client-b"));
-        try {
-            new OssDefaultClientResolver(properties).requireClientId();
-            fail("must require explicit default client");
-        } catch (IllegalStateException e) {
-            assertTrue(e.getMessage().contains("oss.default-client-id"));
-        }
+        assertEquals("client-a", new OssDefaultClientResolver(properties).requireClientId());
     }
 
     @Test
-    public void fallsBackToCurrentTenantWhenNoExplicitClient() {
+    public void fallsBackToTenantWhenFirstClientIdBlank() {
         RequestLocalContextHolder.setTenantId("tenant-a");
         try {
-            OssProperties properties = yamlProperties(config("client-a"), config("client-b"));
+            OssProperties properties = yamlProperties(config(""));
             assertEquals("tenant-a", new OssDefaultClientResolver(properties).requireClientId());
         } finally {
             RequestLocalContextHolder.remove();
@@ -81,7 +66,18 @@ public class OssDefaultClientResolverTest {
     }
 
     @Test
-    public void rejectsFileRegisterModeWithoutExplicitProperty() {
+    public void fallsBackToCurrentTenantWhenConfigsEmpty() {
+        RequestLocalContextHolder.setTenantId("tenant-a");
+        try {
+            OssProperties properties = yamlProperties();
+            assertEquals("tenant-a", new OssDefaultClientResolver(properties).requireClientId());
+        } finally {
+            RequestLocalContextHolder.remove();
+        }
+    }
+
+    @Test
+    public void rejectsFileRegisterModeWithoutExplicitPropertyAndTenant() {
         OssProperties properties = new OssProperties();
         properties.setRegister(RegisterMode.FILE);
         properties.setConfigs(Collections.emptyList());
@@ -94,7 +90,7 @@ public class OssDefaultClientResolverTest {
     }
 
     @Test
-    public void rejectsMissingYamlConfigs() {
+    public void rejectsMissingYamlConfigsAndTenant() {
         OssProperties properties = new OssProperties();
         properties.setRegister(RegisterMode.YAML);
         try {

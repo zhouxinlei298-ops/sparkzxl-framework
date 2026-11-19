@@ -11,9 +11,10 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * 解析宿主默认 OSS 客户端标识，供显式操作域使用。
  *
- * <p>解析顺序：显式配置 {@code oss.default-client-id} 优先；YAML 单客户端注册时
- * 自动取唯一 client-id；否则按宿主「clientId 与租户 id 同名」的部署约定回退当前租户；
- * 全部缺失时失败关闭，避免静默选错存储目标。</p>
+ * <p>解析顺序：显式配置 {@code oss.default-client-id} 优先；YAML 注册时取 configs
+ * 第一个 client-id；否则按宿主「clientId 与租户 id 同名」的部署约定回退当前租户；
+ * 全部缺失时失败关闭，避免静默选错存储目标。解析器仅在 {@code oss.enabled=true}
+ * 时装配，开关关闭后整个 OSS 组件不生效。</p>
  *
  * @author zhouxinlei
  * @since 2026-11-19
@@ -43,7 +44,7 @@ public class OssDefaultClientResolver {
         }
         if (ossProperties.getRegister() == RegisterMode.YAML) {
             List<Configuration> configs = ossProperties.getConfigs();
-            if (configs != null && configs.size() == 1) {
+            if (configs != null && !configs.isEmpty()) {
                 String clientId = configs.get(0).getClientId();
                 if (StringUtils.isNotBlank(clientId)) {
                     return clientId;
