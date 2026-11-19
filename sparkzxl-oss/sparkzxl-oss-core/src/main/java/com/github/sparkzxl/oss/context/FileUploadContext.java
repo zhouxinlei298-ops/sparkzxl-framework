@@ -9,6 +9,9 @@ import com.github.sparkzxl.oss.entity.PartData;
 import com.github.sparkzxl.oss.entity.UploadUrlsInfo;
 import com.github.sparkzxl.oss.executor.OssExecutor;
 import com.github.sparkzxl.oss.generator.ObjectNameGenerator;
+import com.github.sparkzxl.oss.operation.OssDefaultClientResolver;
+import com.github.sparkzxl.oss.operation.OssOperationContextManager;
+import com.github.sparkzxl.oss.operation.OssOperationContextScope;
 import com.github.sparkzxl.oss.properties.Configuration;
 import lombok.Getter;
 import lombok.Setter;
@@ -26,7 +29,11 @@ import java.net.URL;
 import java.util.List;
 
 /**
- * 文件上传下载
+ * 文件上传下载。
+ *
+ * <p>编排组件内置操作域兜底：当前线程无显式操作域时，按默认客户端自动建立域，
+ * 方法结束后关闭；已有域时复用在途句柄，方法结束不改变外层栈。显式域宿主
+ * （经 {@code OssTemplate#openOperation} 或自动建域监听器建域）行为不变。</p>
  *
  * @author zhouxinlei
  * @since 2024-11-15 15:34:39
@@ -40,8 +47,33 @@ public class FileUploadContext {
     @Resource
     private OssTemplate ossTemplate;
 
+    private final OssDefaultClientResolver ossDefaultClientResolver;
+
     /**
-     * 获取当前执行器
+     * 构造文件上传编排组件。
+     *
+     * @param ossDefaultClientResolver 默认客户端标识解析器
+     */
+    public FileUploadContext(OssDefaultClientResolver ossDefaultClientResolver) {
+        this.ossDefaultClientResolver = ossDefaultClientResolver;
+    }
+
+    /**
+     * 无显式操作域时按默认客户端建立域；已有域时返回 null，方法结束不关闭外层。
+     *
+     * @return 本次调用拥有的操作域，复用外层时为 null
+     */
+    private OssOperationContextScope openScopeIfAbsent() {
+        if (OssOperationContextManager.hasScope()) {
+            return null;
+        }
+        return ossTemplate.openOperation(ossDefaultClientResolver.requireClientId());
+    }
+
+    /**
+     * 获取当前执行器；须在显式操作域内调用
+     * （{@code @OSSUpload} 自动域或 {@code OssTemplate#openOperation}），
+     * 返回的执行器仅在该域存活期内有效。
      *
      * @return 当前显式操作域持有的固定执行器
      */
@@ -50,12 +82,13 @@ public class FileUploadContext {
     }
 
     /**
-     * 获取当前桶名称
+     * 读取执行器当前目标的桶名称。
      *
+     * @param executor 当前操作域内的执行器
      * @return 桶名称
      */
-    private String obtainBucketName() {
-        Configuration configuration = obtainExecutor().obtainConfigInfo();
+    private String obtainBucketNameInScope(OssExecutor executor) {
+        Configuration configuration = executor.obtainConfigInfo();
         ArgumentAssert.notNull(configuration, "未加载文件存储配置信息，请联系管理员");
         return configuration.getBucketName();
     }
@@ -93,24 +126,26 @@ public class FileUploadContext {
      */
     public OssPushObjectResponse uploadFile(
             MultipartFile multipartFile, ObjectNameGenerator objectNameGenerator) {
-        OssExecutor executor = obtainExecutor();
-        ArgumentAssert.notNull(multipartFile, "上传的文件为空");
-        String originalFileName = multipartFile.getOriginalFilename();
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        String tenantId = RequestLocalContextHolder.getTenantId();
-        log.info(
-                "OSS Configuration tenantId: {},clientId: {},bucketName: {}",
-                tenantId,
-                executor.obtainConfigInfo().getClientId(),
-                bucketName);
-        String objectName =
-                executor.obtainConfigInfo().getObjectPrefix()
-                        + loadObjectNameGenerator(objectNameGenerator)
-                        .generator(environment, tenantId, originalFileName);
-        OssPushObjectResponse ossPushObjectResponse =
-                executor.putObject(bucketName, objectName, multipartFile);
-        ArgumentAssert.notNull(ossPushObjectResponse, "文件上传结果为空");
-        return ossPushObjectResponse;
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            ArgumentAssert.notNull(multipartFile, "上传的文件为空");
+            String originalFileName = multipartFile.getOriginalFilename();
+            String bucketName = obtainBucketNameInScope(executor);
+            String tenantId = RequestLocalContextHolder.getTenantId();
+            log.info(
+                    "OSS Configuration tenantId: {},clientId: {},bucketName: {}",
+                    tenantId,
+                    executor.obtainConfigInfo().getClientId(),
+                    bucketName);
+            String objectName =
+                    executor.obtainConfigInfo().getObjectPrefix()
+                            + loadObjectNameGenerator(objectNameGenerator)
+                            .generator(environment, tenantId, originalFileName);
+            OssPushObjectResponse ossPushObjectResponse =
+                    executor.putObject(bucketName, objectName, multipartFile);
+            ArgumentAssert.notNull(ossPushObjectResponse, "文件上传结果为空");
+            return ossPushObjectResponse;
+        }
     }
 
     /**
@@ -134,21 +169,23 @@ public class FileUploadContext {
      */
     public OssPushObjectResponse uploadUrlFile(
             String originalFileName, URL url, ObjectNameGenerator objectNameGenerator) {
-        OssExecutor executor = obtainExecutor();
-        ArgumentAssert.notEmpty(originalFileName, "文件名不能为空");
-        ArgumentAssert.notNull(url, "远程文件地址为空，无法上传");
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        String objectName =
-                executor.obtainConfigInfo().getObjectPrefix()
-                        + loadObjectNameGenerator(objectNameGenerator)
-                        .generator(
-                                environment,
-                                RequestLocalContextHolder.getTenantId(),
-                                originalFileName);
-        OssPushObjectResponse ossPushObjectResponse =
-                executor.putObject(bucketName, objectName, url);
-        ArgumentAssert.notNull(ossPushObjectResponse, "文件上传结果为空");
-        return ossPushObjectResponse;
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            ArgumentAssert.notEmpty(originalFileName, "文件名不能为空");
+            ArgumentAssert.notNull(url, "远程文件地址为空，无法上传");
+            String bucketName = obtainBucketNameInScope(executor);
+            String objectName =
+                    executor.obtainConfigInfo().getObjectPrefix()
+                            + loadObjectNameGenerator(objectNameGenerator)
+                            .generator(
+                                    environment,
+                                    RequestLocalContextHolder.getTenantId(),
+                                    originalFileName);
+            OssPushObjectResponse ossPushObjectResponse =
+                    executor.putObject(bucketName, objectName, url);
+            ArgumentAssert.notNull(ossPushObjectResponse, "文件上传结果为空");
+            return ossPushObjectResponse;
+        }
     }
 
     /**
@@ -172,21 +209,23 @@ public class FileUploadContext {
      */
     public OssPushObjectResponse uploadLocalFile(
             String originalFileName, File file, ObjectNameGenerator objectNameGenerator) {
-        OssExecutor executor = obtainExecutor();
-        ArgumentAssert.notEmpty(originalFileName, "文件名不能为空");
-        ArgumentAssert.notNull(file, "文件为空，无法上传");
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        String objectName =
-                executor.obtainConfigInfo().getObjectPrefix()
-                        + loadObjectNameGenerator(objectNameGenerator)
-                        .generator(
-                                environment,
-                                RequestLocalContextHolder.getTenantId(),
-                                originalFileName);
-        OssPushObjectResponse ossPushObjectResponse =
-                executor.putObject(bucketName, objectName, file, true);
-        ArgumentAssert.notNull(ossPushObjectResponse, "文件上传结果为空");
-        return ossPushObjectResponse;
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            ArgumentAssert.notEmpty(originalFileName, "文件名不能为空");
+            ArgumentAssert.notNull(file, "文件为空，无法上传");
+            String bucketName = obtainBucketNameInScope(executor);
+            String objectName =
+                    executor.obtainConfigInfo().getObjectPrefix()
+                            + loadObjectNameGenerator(objectNameGenerator)
+                            .generator(
+                                    environment,
+                                    RequestLocalContextHolder.getTenantId(),
+                                    originalFileName);
+            OssPushObjectResponse ossPushObjectResponse =
+                    executor.putObject(bucketName, objectName, file, true);
+            ArgumentAssert.notNull(ossPushObjectResponse, "文件上传结果为空");
+            return ossPushObjectResponse;
+        }
     }
 
     /**
@@ -196,9 +235,11 @@ public class FileUploadContext {
      * @param objectName 对象名称
      */
     public void deleteFile(String bucketName, String objectName) {
-        OssExecutor executor = obtainExecutor();
-        executor.obtainConfigInfo().getBucketName();
-        executor.removeObject(bucketName, objectName);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            executor.obtainConfigInfo().getBucketName();
+            executor.removeObject(bucketName, objectName);
+        }
     }
 
     /**
@@ -220,18 +261,20 @@ public class FileUploadContext {
      */
     public ObjectResult getObjectResult(
             String originalFilename, ObjectNameGenerator objectNameGenerator) {
-        OssExecutor executor = obtainExecutor();
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        ObjectNameGenerator actualGenerator = loadObjectNameGenerator(objectNameGenerator);
-        String fileName = actualGenerator.fileNameGenerator().generator(originalFilename);
-        String objectName =
-                executor.obtainConfigInfo().getObjectPrefix()
-                        + actualGenerator.generator(
-                        environment,
-                        RequestLocalContextHolder.getTenantId(),
-                        originalFilename);
-        String fileUrl = executor.getObjectUrl(bucketName, objectName);
-        return new ObjectResult(bucketName, objectName, fileName, fileUrl);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            String bucketName = obtainBucketNameInScope(executor);
+            ObjectNameGenerator actualGenerator = loadObjectNameGenerator(objectNameGenerator);
+            String fileName = actualGenerator.fileNameGenerator().generator(originalFilename);
+            String objectName =
+                    executor.obtainConfigInfo().getObjectPrefix()
+                            + actualGenerator.generator(
+                            environment,
+                            RequestLocalContextHolder.getTenantId(),
+                            originalFilename);
+            String fileUrl = executor.getObjectUrl(bucketName, objectName);
+            return new ObjectResult(bucketName, objectName, fileName, fileUrl);
+        }
     }
 
     /**
@@ -242,9 +285,10 @@ public class FileUploadContext {
      * @return 按当前目标生成的字符串结果
      */
     public String getObjectUrl(String bucketName, String objectName) {
-        OssExecutor executor = obtainExecutor();
-        OssExecutor ossExecutor = executor;
-        return ossExecutor.getObjectUrl(bucketName, objectName);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            return executor.getObjectUrl(bucketName, objectName);
+        }
     }
 
     /**
@@ -255,9 +299,11 @@ public class FileUploadContext {
      * @return 供应商上传标识及各分片的限时签名信息
      */
     public UploadUrlsInfo getUploadObjectUrl(String objectName, String contentType) {
-        OssExecutor executor = obtainExecutor();
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        return executor.getPresignedObjectUploadUrl(bucketName, objectName, contentType);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            String bucketName = obtainBucketNameInScope(executor);
+            return executor.getPresignedObjectUploadUrl(bucketName, objectName, contentType);
+        }
     }
 
     /**
@@ -268,9 +314,11 @@ public class FileUploadContext {
      * @return UploadUrlsInfo 分片上传地址信息
      */
     public UploadUrlsInfo initMultiPartUpload(FileUploadInfo fileUploadInfo, String objectName) {
-        OssExecutor executor = obtainExecutor();
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        return executor.initMultiPartUpload(fileUploadInfo, bucketName, objectName);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            String bucketName = obtainBucketNameInScope(executor);
+            return executor.initMultiPartUpload(fileUploadInfo, bucketName, objectName);
+        }
     }
 
     /**
@@ -281,9 +329,11 @@ public class FileUploadContext {
      * @return 是否合并成功
      */
     public boolean mergeMultipartUpload(String objectName, String uploadId) {
-        OssExecutor executor = obtainExecutor();
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        return executor.mergeMultipartUpload(bucketName, objectName, uploadId);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            String bucketName = obtainBucketNameInScope(executor);
+            return executor.mergeMultipartUpload(bucketName, objectName, uploadId);
+        }
     }
 
     /**
@@ -294,9 +344,11 @@ public class FileUploadContext {
      * @return 包含真实分片编号、大小和 ETag 的清单
      */
     public List<PartData> getListParts(String objectName, String uploadId) {
-        OssExecutor executor = obtainExecutor();
-        String bucketName = executor.obtainConfigInfo().getBucketName();
-        return executor.getListParts(bucketName, objectName, uploadId);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            String bucketName = obtainBucketNameInScope(executor);
+            return executor.getListParts(bucketName, objectName, uploadId);
+        }
     }
 
     /**
@@ -316,8 +368,10 @@ public class FileUploadContext {
             String objectName,
             String fileName)
             throws Exception {
-        OssExecutor executor = obtainExecutor();
-        executor.downloadMultipartFile(bucketName, objectName, fileName, request, response);
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            executor.downloadMultipartFile(bucketName, objectName, fileName, request, response);
+        }
     }
 
     /**
