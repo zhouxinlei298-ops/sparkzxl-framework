@@ -9,6 +9,7 @@ import com.github.sparkzxl.web.interceptor.HttpRequestInterceptor;
 import com.github.sparkzxl.web.interceptor.InnerInterceptorFactory;
 import com.github.sparkzxl.web.properties.WebProperties;
 import com.github.sparkzxl.web.support.DefaultExceptionHandler;
+import com.github.sparkzxl.web.support.WebExceptionCodeRegistration;
 import com.github.sparkzxl.web.support.ResponseResultAdvice;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,7 @@ import java.util.List;
  * @author zhouxinlei
  */
 @Configuration
-@Import({ResponseResultAdvice.class, DefaultExceptionHandler.class})
+@Import({ResponseResultAdvice.class, DefaultExceptionHandler.class, WebExceptionCodeRegistration.class})
 @EnableConfigurationProperties(WebProperties.class)
 @Slf4j
 public class DefaultWebConfig implements WebMvcConfigurer {
