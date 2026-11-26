@@ -29,7 +29,6 @@ public class HttpRpcContextContributor implements RpcContextContributor {
             BaseContextConstants.JWT_KEY_ACCOUNT,
             BaseContextConstants.JWT_KEY_NAME,
             BaseContextConstants.VERSION,
-            BaseContextConstants.TRACE_ID_HEADER,
             BaseContextConstants.JWT_TOKEN_HEADER,
             "zone",
             "X-Real-IP",

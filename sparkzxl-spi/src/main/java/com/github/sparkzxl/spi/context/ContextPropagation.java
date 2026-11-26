@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -81,6 +82,15 @@ public final class ContextPropagation {
         return () -> {
             try (ContextScope ignored = open(snapshot)) {
                 return callable.call();
+            }
+        };
+    }
+
+    public static <T, R> Function<T, R> wrapFunction(Function<T, R> function) {
+        ContextSnapshot snapshot = captureAll();
+        return value -> {
+            try (ContextScope ignored = open(snapshot)) {
+                return function.apply(value);
             }
         };
     }

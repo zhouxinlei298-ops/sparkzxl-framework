@@ -33,6 +33,8 @@ public class BootContextFilter extends OncePerRequestFilter implements Ordered {
             BaseContextConstants.VERSION
     };
 
+    private static final String UPSTREAM_TRACE_ID = "upstream_trace_id";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
@@ -42,19 +44,24 @@ public class BootContextFilter extends OncePerRequestFilter implements Ordered {
                 RequestLocalContextHolder.set(header, request.getHeader(header));
             }
 
-            String traceId = request.getHeader(BaseContextConstants.TRACE_ID_HEADER);
-            if (StringUtils.isEmpty(traceId) || "N/A".equalsIgnoreCase(traceId)) {
-                traceId = SpringContextUtils.getTraceId();
+            // 入站 legacy header 只做关联投影，不参与 trace 判定；trace 真值仍来自 OTel Context。
+            String upstreamTraceId = request.getHeader(BaseContextConstants.TRACE_ID_HEADER);
+            if (StringUtils.isNotEmpty(upstreamTraceId) && !"N/A".equalsIgnoreCase(upstreamTraceId)) {
+                MDC.put(UPSTREAM_TRACE_ID, upstreamTraceId);
             }
-            RequestLocalContextHolder.setTraceId(traceId);
-            MDC.put(BaseContextConstants.LOG_TRACE_ID, traceId);
+            String traceId = SpringContextUtils.getTraceId();
+            if (StringUtils.isNotEmpty(traceId)) {
+                MDC.put(BaseContextConstants.LOG_TRACE_ID, traceId);
+            }
 
             String tenantId = request.getHeader(BaseContextConstants.TENANT_ID);
             MDC.put(BaseContextConstants.TENANT_ID,
                     StringUtils.isNotEmpty(tenantId) ? tenantId : "N/A");
             filterChain.doFilter(request, response);
         } finally {
-            MDC.clear();
+            MDC.remove(BaseContextConstants.LOG_TRACE_ID);
+            MDC.remove(UPSTREAM_TRACE_ID);
+            MDC.remove(BaseContextConstants.TENANT_ID);
             RequestLocalContextHolder.remove();
         }
     }

@@ -59,7 +59,6 @@
 
         <elasticsearch.version>7.17.1</elasticsearch.version>
         <lombok.version>1.18.8</lombok.version>
-        <apm-toolkit-trace.version>9.5.0</apm-toolkit-trace.version>
         <opentelemetry.version>1.45.0</opentelemetry.version>
         <ip2region.version>2.6.5</ip2region.version>
         <caffeine.version>2.9.3</caffeine.version>
@@ -406,22 +405,6 @@
                         <artifactId>elasticsearch</artifactId>
                     </exclusion>
                 </exclusions>
-            </dependency>
-            <!-- skywalking-apm-toolkit-logback-1.x -->
-            <dependency>
-                <groupId>org.apache.skywalking</groupId>
-                <artifactId>apm-toolkit-logback-1.x</artifactId>
-                <version>${apm-toolkit-trace.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.skywalking</groupId>
-                <artifactId>apm-toolkit-trace</artifactId>
-                <version>${apm-toolkit-trace.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.skywalking</groupId>
-                <artifactId>apm-toolkit-webflux</artifactId>
-                <version>${apm-toolkit-trace.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.opentelemetry</groupId>

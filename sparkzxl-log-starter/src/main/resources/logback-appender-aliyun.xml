@@ -40,7 +40,7 @@
         </encoder>
         <timeFormat>${timeFormat}</timeFormat>
         <timeZone>${timeZone}</timeZone>
-        <mdcFields>tenantId,tid</mdcFields>
+        <mdcFields>tenantId,trace_id</mdcFields>
     </appender>
 
     <appender name="ASYNC_ALIYUN_SLS_LOG_APPENDER" class="com.github.sparkzxl.log.appender.ConditionalAsyncAppender">

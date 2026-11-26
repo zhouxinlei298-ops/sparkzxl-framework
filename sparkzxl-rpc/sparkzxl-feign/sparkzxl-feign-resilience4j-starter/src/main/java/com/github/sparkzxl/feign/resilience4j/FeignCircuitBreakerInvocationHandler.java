@@ -1,10 +1,10 @@
 package com.github.sparkzxl.feign.resilience4j;
 
-import com.github.sparkzxl.core.context.RequestContextHelper;
+import com.github.sparkzxl.spi.context.ContextPropagation;
+import com.github.sparkzxl.spi.context.ContextScope;
+import com.github.sparkzxl.spi.context.ContextSnapshot;
 import feign.InvocationHandlerFactory;
 import feign.Target;
-import org.apache.skywalking.apm.toolkit.trace.SupplierWrapper;
-import org.slf4j.MDC;
 import org.springframework.cloud.client.circuitbreaker.CircuitBreaker;
 import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.cloud.client.circuitbreaker.NoFallbackAvailableException;
@@ -80,9 +80,14 @@ public class FeignCircuitBreakerInvocationHandler implements InvocationHandler {
         CircuitBreaker circuitBreaker = circuitBreakerGroupEnabled ? factory.create(circuitName, feignClientName)
                 : factory.create(circuitName);
         // 链路追踪异步传递
-        Supplier<Object> supplier = SupplierWrapper.of(asSupplier(method, args));
+        ContextSnapshot snapshot = ContextPropagation.captureAll();
+        Supplier<Object> supplier = () -> {
+            try (ContextScope ignored = ContextPropagation.open(snapshot)) {
+                return asSupplier(method, args).get();
+            }
+        };
         if (this.nullableFallbackFactory != null) {
-            Function<Throwable, Object> fallbackFunction = throwable -> {
+            Function<Throwable, Object> fallbackFunction = ContextPropagation.wrapFunction(throwable -> {
                 Object fallback = this.nullableFallbackFactory.create(throwable);
                 try {
                     return this.fallbackMethodMap.get(method).invoke(fallback, args);
@@ -90,7 +95,7 @@ public class FeignCircuitBreakerInvocationHandler implements InvocationHandler {
                     unwrapAndRethrow(exception);
                 }
                 return null;
-            };
+            });
             return circuitBreaker.run(supplier, fallbackFunction);
         }
         return circuitBreaker.run(supplier);
@@ -110,28 +115,13 @@ public class FeignCircuitBreakerInvocationHandler implements InvocationHandler {
     }
 
     private Supplier<Object> asSupplier(final Method method, final Object[] args) {
-        final RequestContextHelper.ContextSnapshot snapshot = RequestContextHelper.capture();
-        final Map<String, String> mdcContextMap = MDC.getCopyOfContextMap();
-        final Thread caller = Thread.currentThread();
         return () -> {
-            boolean isAsync = caller != Thread.currentThread();
             try {
-                if (isAsync) {
-                    RequestContextHelper.restore(snapshot);
-                    if (mdcContextMap != null) {
-                        MDC.setContextMap(mdcContextMap);
-                    }
-                }
                 return dispatch.get(method).invoke(args);
             } catch (RuntimeException throwable) {
                 throw throwable;
             } catch (Throwable throwable) {
                 throw new RuntimeException(throwable);
-            } finally {
-                if (isAsync) {
-                    RequestContextHelper.reset();
-                    MDC.clear();
-                }
             }
         };
     }

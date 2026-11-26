@@ -2,7 +2,9 @@ package com.github.sparkzxl.distributed.cloud.http;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
+import com.github.sparkzxl.core.context.TraceIdContext;
 import com.github.sparkzxl.core.context.RequestContextHelper;
+import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +35,18 @@ public class RestTemplateHeaderInterceptor implements ClientHttpRequestIntercept
                 request.getHeaders().add(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
+        addLegacyTraceId(request.getHeaders());
         return execution.execute(request, bytes);
+    }
+
+    private void addLegacyTraceId(org.springframework.http.HttpHeaders headers) {
+        TraceIdContext traceIdContext = SpringContextUtils.getTraceIdContext();
+        if (traceIdContext != null && !traceIdContext.fromSpan()) {
+            String traceId = traceIdContext.getTraceId();
+            if (StrUtil.isNotEmpty(traceId)) {
+                headers.set(com.github.sparkzxl.core.constant.BaseContextConstants.TRACE_ID_HEADER,
+                        URLUtil.encode(traceId, StandardCharsets.UTF_8));
+            }
+        }
     }
 }
