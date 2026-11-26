@@ -1,6 +1,7 @@
 package com.github.sparkzxl.datasource.context;
 
 import com.baomidou.dynamic.datasource.toolkit.DynamicDataSourceContextHolder;
+import com.github.sparkzxl.spi.Join;
 import com.github.sparkzxl.spi.context.ContextContributor;
 import com.github.sparkzxl.spi.context.ContextScope;
 import com.github.sparkzxl.spi.context.ContextSnapshot;
@@ -15,6 +16,7 @@ import java.util.Collections;
  * @author zhouxinlei
  * @since 2026-11-26
  */
+@Join
 public class DataSourceContextContributor implements ContextContributor {
 
     private static final MethodHandle PEEK;

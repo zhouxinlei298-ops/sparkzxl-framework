@@ -1,5 +1,6 @@
 package com.github.sparkzxl.core.context;
 
+import com.github.sparkzxl.spi.Join;
 import com.github.sparkzxl.spi.context.ContextContributor;
 import com.github.sparkzxl.spi.context.ContextScope;
 import com.github.sparkzxl.spi.context.ContextSnapshot;
@@ -12,6 +13,7 @@ import io.opentelemetry.context.Scope;
  * @author zhouxinlei
  * @since 2026-11-26
  */
+@Join
 public class OtelContextContributor implements ContextContributor {
 
     @Override
