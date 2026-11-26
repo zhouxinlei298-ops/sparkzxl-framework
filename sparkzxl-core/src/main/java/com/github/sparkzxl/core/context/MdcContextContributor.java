@@ -25,7 +25,8 @@ public class MdcContextContributor implements ContextContributor {
     @Override
     public ContextSnapshot.Part capture() {
         Map<String, String> contextMap = MDC.getCopyOfContextMap();
-        return ContextSnapshot.Part.of("mdc", order(), contextMap == null ? null : Collections.unmodifiableMap(contextMap));
+        return ContextSnapshot.Part.of(MdcContextContributor.class.getName(), order(),
+                contextMap == null ? null : Collections.unmodifiableMap(contextMap));
     }
 
     @Override

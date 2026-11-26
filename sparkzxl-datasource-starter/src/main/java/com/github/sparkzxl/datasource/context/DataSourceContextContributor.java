@@ -40,7 +40,7 @@ public class DataSourceContextContributor implements ContextContributor {
     @Override
     public ContextSnapshot.Part capture() {
         try {
-            return ContextSnapshot.Part.of("dataSource", order(), PEEK.invoke());
+            return ContextSnapshot.Part.of(DataSourceContextContributor.class.getName(), order(), PEEK.invoke());
         } catch (Throwable e) {
             throw new IllegalStateException("Capture dynamic datasource context failed", e);
         }

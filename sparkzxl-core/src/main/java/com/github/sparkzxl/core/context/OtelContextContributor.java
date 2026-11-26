@@ -21,7 +21,7 @@ public class OtelContextContributor implements ContextContributor {
 
     @Override
     public ContextSnapshot.Part capture() {
-        return ContextSnapshot.Part.of("otel", order(), Context.current());
+        return ContextSnapshot.Part.of(OtelContextContributor.class.getName(), order(), Context.current());
     }
 
     @Override

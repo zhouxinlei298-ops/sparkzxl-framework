@@ -1,0 +1,3 @@
+failingRpc=com.github.sparkzxl.spi.context.FailingRpcContextContributor
+first=com.github.sparkzxl.spi.context.FirstRpcContextContributor
+second=com.github.sparkzxl.spi.context.SecondRpcContextContributor

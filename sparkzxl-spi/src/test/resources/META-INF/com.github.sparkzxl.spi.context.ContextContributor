@@ -1,0 +1,4 @@
+failingCapture=com.github.sparkzxl.spi.context.FailingCaptureContextContributor
+failingRestore=com.github.sparkzxl.spi.context.FailingRestoreContextContributor
+first=com.github.sparkzxl.spi.context.FirstContextContributor
+second=com.github.sparkzxl.spi.context.SecondContextContributor

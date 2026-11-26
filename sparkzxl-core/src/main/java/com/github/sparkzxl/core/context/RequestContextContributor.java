@@ -21,7 +21,8 @@ public class RequestContextContributor implements ContextContributor {
 
     @Override
     public ContextSnapshot.Part capture() {
-        return ContextSnapshot.Part.of("request", order(), RequestContextHelper.capture());
+        return ContextSnapshot.Part.of(RequestContextContributor.class.getName(), order(),
+                RequestContextHelper.capture());
     }
 
     @Override

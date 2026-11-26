@@ -52,8 +52,6 @@ public final class ContextPropagation {
                 }
             } catch (Exception e) {
                 log.warn("Restore context failed, part={}", part.getName(), e);
-                closeQuietly(scopes);
-                return ContextScope.empty();
             }
         }
         return new ContextScope(scopes);
