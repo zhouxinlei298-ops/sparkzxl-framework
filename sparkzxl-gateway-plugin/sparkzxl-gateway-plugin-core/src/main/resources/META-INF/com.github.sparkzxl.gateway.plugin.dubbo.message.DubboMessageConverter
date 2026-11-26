@@ -1,2 +1,0 @@
-noOps=com.github.sparkzxl.gateway.plugin.dubbo.message.NoOpsDubboMessageConverter
-responseResult=com.github.sparkzxl.gateway.plugin.dubbo.message.ResponseDubboMessageConverter
