@@ -3,9 +3,12 @@ package com.github.sparkzxl.core.thread;
 import com.github.sparkzxl.core.context.ContextTaskDecorator;
 import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.core.task.TaskDecorator;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionHandler;
+
+import com.github.sparkzxl.core.spring.SpringContextUtils;
 
 /**
  * description: 线程池执行器工厂
@@ -40,8 +43,7 @@ public class ThreadPoolExecutorFactory {
         // 设置这个执行器在关闭时应该阻止的最大秒数
         executor.setAwaitTerminationSeconds(30);
         executor.setRejectedExecutionHandler(rejectedExecutionHandler);
-        // 设置装饰器
-        TaskDecorator taskDecorator = new ContextTaskDecorator();
+        TaskDecorator taskDecorator = resolveTaskDecorator();
         executor.setTaskDecorator(taskDecorator);
         executor.initialize();
         return executor.getThreadPoolExecutor();
@@ -76,8 +78,7 @@ public class ThreadPoolExecutorFactory {
         // 设置这个执行器在关闭时应该阻止的最大秒数
         executor.setAwaitTerminationSeconds(30);
         executor.setRejectedExecutionHandler(rejectedExecutionHandler);
-        // 设置装饰器
-        TaskDecorator taskDecorator = new ContextTaskDecorator();
+        TaskDecorator taskDecorator = resolveTaskDecorator();
         executor.setTaskDecorator(taskDecorator);
         executor.initialize();
         return executor.getThreadPoolExecutor();
@@ -118,10 +119,21 @@ public class ThreadPoolExecutorFactory {
         // 设置这个执行器在关闭时应该阻止的最大秒数
         executor.setAwaitTerminationSeconds(30);
         executor.setRejectedExecutionHandler(rejectedExecutionHandler);
-        // 设置装饰器
-        TaskDecorator taskDecorator = new ContextTaskDecorator();
+        TaskDecorator taskDecorator = resolveTaskDecorator();
         executor.setTaskDecorator(taskDecorator);
         executor.initialize();
         return executor.getThreadPoolExecutor();
+    }
+
+    private static TaskDecorator resolveTaskDecorator() {
+        if (SpringContextUtils.getApplicationContext() != null) {
+            TaskDecorator taskDecorator = SpringContextUtils.getApplicationContext()
+                    .getBeanProvider(TaskDecorator.class)
+                    .getIfAvailable();
+            if (taskDecorator != null) {
+                return taskDecorator;
+            }
+        }
+        return new ContextTaskDecorator();
     }
 }

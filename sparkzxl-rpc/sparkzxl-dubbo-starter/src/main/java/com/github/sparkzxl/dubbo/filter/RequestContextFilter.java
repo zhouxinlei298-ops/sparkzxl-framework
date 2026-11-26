@@ -1,13 +1,14 @@
 package com.github.sparkzxl.dubbo.filter;
 
-import cn.hutool.core.convert.Convert;
-import cn.hutool.core.lang.TypeReference;
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
+import com.github.sparkzxl.dubbo.context.DubboRpcContextContributor;
+import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.common.constants.CommonConstants;
 import org.apache.dubbo.common.extension.Activate;
 import org.apache.dubbo.rpc.*;
 
+import java.util.Collections;
 import java.util.Map;
 
 /**
@@ -20,8 +21,6 @@ import java.util.Map;
 @Activate(group = {CommonConstants.PROVIDER, CommonConstants.CONSUMER}, order = -2)
 public class RequestContextFilter implements Filter, Filter.Listener {
 
-    private static final String REQUEST_LOCAL_CONTEXT = "request-local-context";
-
     private final ThreadLocal<String> client = ThreadLocal.withInitial(() -> "");
 
     @Override
@@ -29,15 +28,19 @@ public class RequestContextFilter implements Filter, Filter.Listener {
         RpcServiceContext context = RpcContext.getServiceContext();
         if (context.isProviderSide()) {
             client.set(CommonConstants.PROVIDER);
-            Map<String, Object> attachmentMap = context.getObjectAttachments();
-            Map<String, Object> threadLocalMap = Convert.convert(new TypeReference<Map<String, Object>>() {
-            }, context.getObjectAttachment(REQUEST_LOCAL_CONTEXT));
-            attachmentMap.putAll(threadLocalMap);
-            RequestLocalContextHolder.setLocalMap(attachmentMap);
+            String payload = String.valueOf(context.getObjectAttachment(
+                    DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT));
+            if (payload != null && !"null".equals(payload)) {
+                RpcContextPropagation.deserialize(Collections.singletonMap(
+                        DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT, payload));
+            }
         } else if (context.isConsumerSide()) {
             client.set(CommonConstants.CONSUMER);
-            Map<String, Object> threadLocalMap = RequestLocalContextHolder.getLocalMap();
-            context.setObjectAttachment(REQUEST_LOCAL_CONTEXT, threadLocalMap);
+            Map<String, String> payload = RpcContextPropagation.serializeAll();
+            String requestLocalContext = payload.get(DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT);
+            if (requestLocalContext != null) {
+                context.setObjectAttachment(DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT, requestLocalContext);
+            }
         }
         return invoker.invoke(invocation);
     }
