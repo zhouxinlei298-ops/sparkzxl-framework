@@ -33,7 +33,7 @@ class BootContextFilterTest {
     }
 
     @Test
-    void legacyTraceIdIsProjectedWithoutReplacingOtelTraceId() throws IOException, ServletException {
+    void legacyTraceIdDoesNotOverrideOtelTraceId() throws IOException, ServletException {
         GenericApplicationContext applicationContext = new GenericApplicationContext();
         applicationContext.getBeanFactory().registerSingleton("traceIdContext", new OtelTraceIdContext());
         applicationContext.refresh();
@@ -51,14 +51,12 @@ class BootContextFilterTest {
                 TraceState.getDefault()));
         try (Scope ignored = Context.root().with(span).makeCurrent()) {
             filter.doFilter(request, response, (filteredRequest, filteredResponse) -> {
-                assertEquals("legacy-trace-id", MDC.get("upstream_trace_id"));
                 assertEquals("11111111111111111111111111111111", MDC.get("trace_id"));
                 assertEquals("tenant-a", MDC.get("tenantId"));
             });
         }
 
         assertNull(MDC.get("trace_id"));
-        assertNull(MDC.get("upstream_trace_id"));
         assertNull(MDC.get("tenantId"));
     }
 
@@ -70,13 +68,11 @@ class BootContextFilterTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, (filteredRequest, filteredResponse) -> {
-            assertNull(MDC.get("upstream_trace_id"));
             assertNull(MDC.get("trace_id"));
             assertEquals("tenant-b", MDC.get("tenantId"));
         });
 
         assertNull(MDC.get("trace_id"));
-        assertNull(MDC.get("upstream_trace_id"));
         assertNull(MDC.get("tenantId"));
     }
 }

@@ -1,5 +1,7 @@
 package com.github.sparkzxl.spi.context;
 
+import lombok.extern.slf4j.Slf4j;
+
 import java.util.ArrayDeque;
 import java.util.Collection;
 import java.util.Deque;
@@ -10,6 +12,7 @@ import java.util.Deque;
  * @author zhouxinlei
  * @since 2026-11-26
  */
+@Slf4j
 public final class ContextScope implements AutoCloseable {
 
     private static final ContextScope EMPTY = new ContextScope();
@@ -36,7 +39,7 @@ public final class ContextScope implements AutoCloseable {
             try {
                 scope.close();
             } catch (Exception e) {
-                // 关闭相互隔离，保证其他 contributor 的清理不被打断。
+                log.debug("Close context scope failed", e);
             }
         }
     }

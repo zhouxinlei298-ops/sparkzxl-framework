@@ -1,7 +1,6 @@
 package com.github.sparkzxl.dubbo.filter;
 
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
-import com.github.sparkzxl.dubbo.context.DubboRpcContextContributor;
 import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.dubbo.common.constants.CommonConstants;
@@ -28,19 +27,20 @@ public class RequestContextFilter implements Filter, Filter.Listener {
         RpcServiceContext context = RpcContext.getServiceContext();
         if (context.isProviderSide()) {
             client.set(CommonConstants.PROVIDER);
-            String payload = String.valueOf(context.getObjectAttachment(
-                    DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT));
-            if (payload != null && !"null".equals(payload)) {
-                RpcContextPropagation.deserialize(Collections.singletonMap(
-                        DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT, payload));
+            Map<String, Object> attachments = context.getObjectAttachments();
+            if (attachments != null && !attachments.isEmpty()) {
+                Map<String, String> payload = new java.util.LinkedHashMap<>();
+                attachments.forEach((key, value) -> {
+                    if (key != null && value != null) {
+                        payload.put(key, String.valueOf(value));
+                    }
+                });
+                RpcContextPropagation.deserialize(payload);
             }
         } else if (context.isConsumerSide()) {
             client.set(CommonConstants.CONSUMER);
             Map<String, String> payload = RpcContextPropagation.serializeAll();
-            String requestLocalContext = payload.get(DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT);
-            if (requestLocalContext != null) {
-                context.setObjectAttachment(DubboRpcContextContributor.REQUEST_LOCAL_CONTEXT, requestLocalContext);
-            }
+            payload.forEach((key, value) -> context.setObjectAttachment(key, value));
         }
         return invoker.invoke(invocation);
     }

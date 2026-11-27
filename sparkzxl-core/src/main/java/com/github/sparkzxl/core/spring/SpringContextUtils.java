@@ -162,4 +162,11 @@ public class SpringContextUtils implements ApplicationContextAware {
         return applicationContext.getBeanProvider(TraceIdContext.class).getIfAvailable();
     }
 
+    public static String getPropertyOrNull(String name) {
+        if (applicationContext == null) {
+            return null;
+        }
+        return applicationContext.getEnvironment().getProperty(name);
+    }
+
 }

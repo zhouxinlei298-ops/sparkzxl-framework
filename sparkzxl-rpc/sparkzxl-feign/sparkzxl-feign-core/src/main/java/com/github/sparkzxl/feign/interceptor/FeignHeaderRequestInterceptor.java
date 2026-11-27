@@ -4,7 +4,6 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
 import com.github.sparkzxl.core.constant.BaseContextConstants;
 import com.github.sparkzxl.core.context.TraceIdContext;
-import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import com.github.sparkzxl.feign.properties.FeignProperties;
 import feign.RequestInterceptor;
@@ -50,17 +49,6 @@ public class FeignHeaderRequestInterceptor implements RequestInterceptor {
                 template.header(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
-        addLegacyTraceId(template);
     }
 
-    private void addLegacyTraceId(RequestTemplate template) {
-        TraceIdContext traceIdContext = SpringContextUtils.getTraceIdContext();
-        if (traceIdContext != null && !traceIdContext.fromSpan()) {
-            String traceId = traceIdContext.getTraceId();
-            if (StrUtil.isNotEmpty(traceId)) {
-                template.header(BaseContextConstants.TRACE_ID_HEADER,
-                        URLUtil.encode(traceId, StandardCharsets.UTF_8));
-            }
-        }
-    }
 }

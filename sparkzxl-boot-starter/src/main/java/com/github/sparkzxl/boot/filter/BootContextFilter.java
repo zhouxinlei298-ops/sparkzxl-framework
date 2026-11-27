@@ -33,8 +33,6 @@ public class BootContextFilter extends OncePerRequestFilter implements Ordered {
             BaseContextConstants.VERSION
     };
 
-    private static final String UPSTREAM_TRACE_ID = "upstream_trace_id";
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
@@ -44,11 +42,6 @@ public class BootContextFilter extends OncePerRequestFilter implements Ordered {
                 RequestLocalContextHolder.set(header, request.getHeader(header));
             }
 
-            // 入站 legacy header 只做关联投影，不参与 trace 判定；trace 真值仍来自 OTel Context。
-            String upstreamTraceId = request.getHeader(BaseContextConstants.TRACE_ID_HEADER);
-            if (StringUtils.isNotEmpty(upstreamTraceId) && !"N/A".equalsIgnoreCase(upstreamTraceId)) {
-                MDC.put(UPSTREAM_TRACE_ID, upstreamTraceId);
-            }
             String traceId = SpringContextUtils.getTraceId();
             if (StringUtils.isNotEmpty(traceId)) {
                 MDC.put(BaseContextConstants.LOG_TRACE_ID, traceId);
@@ -59,9 +52,7 @@ public class BootContextFilter extends OncePerRequestFilter implements Ordered {
                     StringUtils.isNotEmpty(tenantId) ? tenantId : "N/A");
             filterChain.doFilter(request, response);
         } finally {
-            MDC.remove(BaseContextConstants.LOG_TRACE_ID);
-            MDC.remove(UPSTREAM_TRACE_ID);
-            MDC.remove(BaseContextConstants.TENANT_ID);
+            MDC.clear();
             RequestLocalContextHolder.remove();
         }
     }

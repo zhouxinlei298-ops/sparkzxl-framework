@@ -3,11 +3,10 @@ package com.github.sparkzxl.distributed.cloud.loadbalancer;
 import cn.hutool.core.util.IdUtil;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
-import com.github.sparkzxl.core.constant.BaseContextConstants;
+import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.loadbalancer.*;
@@ -89,29 +88,19 @@ public class TracedRoundRobinLoadBalancer implements ReactorServiceInstanceLoadB
         }
         // 去重实例列表
         serviceInstances = serviceInstances.stream().distinct().collect(Collectors.toList());
-        // 获取请求唯一标识（替代原traceId逻辑，可根据实际需求调整）
-        String traceId = getTraceIdFromRequest(request);
+        // trace 真值来自 OTel Context；无有效 trace 时本次选择使用随机维度。
+        String traceId = getTraceId();
         return getInstanceResponseByRoundRobin(traceId, serviceInstances);
     }
 
     /**
-     * 从请求中获取唯一标识traceId
+     * 从 OTel 当前上下文获取唯一标识 traceId。
      *
-     * @param request request
      * @return  String
      */
-    private String getTraceIdFromRequest(Request request) {
-        // 示例：若Request是HttpRequest，可从header获取；此处简化为UUID
-        RequestDataContext context = (RequestDataContext) request.getContext();
-        if (ObjectUtils.isEmpty(context)) {
-            return IdUtil.fastSimpleUUID();
-        }
-
-        String traceId = context.getClientRequest().getHeaders().getFirst(BaseContextConstants.TRACE_ID_HEADER);
-        if (StringUtils.isEmpty(traceId)) {
-            return IdUtil.fastSimpleUUID() + "." + IdUtil.getSnowflakeNextId();
-        }
-        return traceId;
+    private String getTraceId() {
+        String traceId = SpringContextUtils.getTraceId();
+        return StringUtils.isEmpty(traceId) ? IdUtil.fastSimpleUUID() : traceId;
     }
 
     public Response<ServiceInstance> getInstanceResponseByRoundRobin(String traceId, List<ServiceInstance> serviceInstances) {
