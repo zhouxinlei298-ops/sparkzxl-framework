@@ -1,6 +1,7 @@
 package com.github.sparkzxl.mybatis.base.controller;
 
 import com.github.sparkzxl.mybatis.base.service.SuperService;
+
 import java.io.Serializable;
 import java.lang.reflect.ParameterizedType;
 

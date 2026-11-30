@@ -5,26 +5,26 @@
     <parent>
         <groupId>com.github.sparkzxl</groupId>
         <artifactId>sparkzxl-rpc</artifactId>
-        <version>2.0.1-SNAPSHOT</version>
+        <version>3.0.1-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>sparkzxl-dubbo-starter</artifactId>
 
     <properties>
-        <maven.compiler.source>8</maven.compiler.source>
-        <maven.compiler.target>8</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <dubbo.version>3.3.5</dubbo.version>
+        <hibernate-validator.version>9.0.1.Final</hibernate-validator.version>
+        <validation-api.version>3.1.1</validation-api.version>
+        <!-- 有意覆盖父级/Boot BOM 的 Jackson 版本；升级前需全量验证序列化兼容性 -->
         <jackson-bom.version>2.22.3</jackson-bom.version>
         <javax.el.version>3.0.1-b12</javax.el.version>
-        <hibernate-validator.version>7.0.4.Final</hibernate-validator.version>
-        <validation-api.version>2.0.1.Final</validation-api.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <!-- 先导入，确保该 BOM 覆盖父级/Boot BOM 默认版本 -->
                 <groupId>com.fasterxml.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
                 <version>${jackson-bom.version}</version>
@@ -50,15 +50,16 @@
             <groupId>org.apache.dubbo</groupId>
             <artifactId>dubbo-nacos-spring-boot-starter</artifactId>
         </dependency>
-        <!-- 参数校验相关依赖 -->
+        <!-- JSR 参数校验规范 API -->
         <dependency>
-            <groupId>javax.validation</groupId>
-            <artifactId>validation-api</artifactId> <!-- JSR 参数校验规范 API -->
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
             <version>${validation-api.version}</version>
         </dependency>
+        <!-- JSR 参数校验规范实现，我们使用 hibernate-validator -->
         <dependency>
             <groupId>org.hibernate.validator</groupId>
-            <artifactId>hibernate-validator</artifactId> <!-- JSR 参数校验规范实现，我们使用 hibernate-validator -->
+            <artifactId>hibernate-validator</artifactId>
             <version>${hibernate-validator.version}</version>
         </dependency>
         <!-- 实现对 Actuator 的自动化配置 -->
@@ -75,6 +76,11 @@
         <dependency>
             <groupId>com.github.sparkzxl</groupId>
             <artifactId>sparkzxl-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-api</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>

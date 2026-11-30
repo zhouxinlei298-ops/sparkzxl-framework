@@ -5,6 +5,7 @@ import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.github.sparkzxl.core.util.AopUtil;
 import com.github.sparkzxl.core.util.ArgumentAssert;
+import com.github.sparkzxl.core.util.TraceContextUtils;
 import com.github.sparkzxl.core.context.RequestContextHelper;
 import com.github.sparkzxl.core.util.NetworkUtil;
 import com.github.sparkzxl.log.annotation.OptLogRecord;
@@ -24,8 +25,8 @@ import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.common.TemplateParserContext;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 
-import javax.annotation.Nonnull;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.annotation.Nonnull;
+import jakarta.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -74,7 +75,7 @@ public class OptLogRecordInterceptor implements MethodInterceptor {
                 .setOperator(name)
                 .setStartTime(LocalDateTime.now())
                 .setTenantId(RequestLocalContextHolder.getTenantId())
-                .setTraceId(RequestLocalContextHolder.traceId());
+                .setTraceId(TraceContextUtils.getTraceId());
         Object proceed;
         try {
             proceed = invocation.proceed();

@@ -2,13 +2,13 @@ package com.github.sparkzxl.web.interceptor;
 
 import com.github.sparkzxl.core.support.LoginExpireException;
 import io.vavr.control.Try;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import java.util.List;
 
 /**
@@ -37,8 +37,8 @@ public class HttpRequestInterceptor implements AsyncHandlerInterceptor {
         for (InnerInterceptor innerInterceptor : innerInterceptorList) {
             Try.run(() -> innerInterceptor.preHandle(request, response, handler))
                     .getOrElseThrow(throwable -> {
-                        if (throwable instanceof LoginExpireException) {
-                            return (LoginExpireException) throwable;
+                        if (throwable instanceof LoginExpireException e) {
+                            return e;
                         }
                         return new RuntimeException(throwable);
                     });
@@ -51,8 +51,8 @@ public class HttpRequestInterceptor implements AsyncHandlerInterceptor {
         for (InnerInterceptor innerInterceptor : innerInterceptorList) {
             Try.run(() -> innerInterceptor.postHandle(request, response, handler, modelAndView))
                     .getOrElseThrow(throwable -> {
-                        if (throwable instanceof LoginExpireException) {
-                            return (LoginExpireException) throwable;
+                        if (throwable instanceof LoginExpireException e) {
+                            return e;
                         }
                         return new RuntimeException(throwable);
                     });

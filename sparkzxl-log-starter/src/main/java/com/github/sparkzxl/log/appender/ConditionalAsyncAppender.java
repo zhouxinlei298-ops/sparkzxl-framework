@@ -2,8 +2,10 @@ package com.github.sparkzxl.log.appender;
 
 import ch.qos.logback.classic.AsyncAppender;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import com.github.sparkzxl.core.constant.BaseContextConstants;
 import lombok.Getter;
 import lombok.Setter;
+import org.slf4j.MDC;
 
 /**
  * 支持通过 enabled 参数控制是否处理日志事件的异步 Appender

@@ -3,15 +3,17 @@ package com.github.sparkzxl.core.base.result;
 import cn.hutool.http.HttpStatus;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.github.sparkzxl.core.base.HttpCode;
-import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.support.BaseException;
+import com.github.sparkzxl.core.util.TraceContextUtils;
 import com.github.sparkzxl.core.support.ExceptionCodeResolver;
 import com.github.sparkzxl.core.support.code.IErrorCode;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
@@ -25,19 +27,23 @@ import java.util.Map;
 @Getter
 @NoArgsConstructor
 @Accessors(chain = true)
+@Schema(description = "统一响应结果")
 public class R<T> implements Serializable {
 
+    @Serial
     private static final long serialVersionUID = -720885758850999950L;
 
     /**
      * 响应编码
      */
+    @Schema(description = "响应编码", example = "200")
     @JsonProperty(index = 1)
     private int code;
 
     /**
      * 响应信息
      */
+    @Schema(description = "响应信息", example = "请求成功")
     @JsonProperty(index = 2)
     private String message;
 
@@ -45,11 +51,13 @@ public class R<T> implements Serializable {
      * 是否成功
      */
     @JsonProperty(index = 3)
+    @Schema(description = "是否成功", example = "true")
     private boolean success;
 
     /**
      * 响应数据
      */
+    @Schema(description = "响应数据")
     @JsonProperty(index = 4)
     private T result;
 
@@ -79,7 +87,7 @@ public class R<T> implements Serializable {
         this.errorCode = errorCode.getErrorCode();
         this.errorMessage = errorCode.getErrorMsg();
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -89,7 +97,7 @@ public class R<T> implements Serializable {
         this.success = (code == HttpStatus.HTTP_OK);
         this.result = result;
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -101,7 +109,7 @@ public class R<T> implements Serializable {
         this.errorCode = iBaseErrorCode.getErrorCode();
         this.errorMessage = iBaseErrorCode.getErrorMsg();
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -111,7 +119,7 @@ public class R<T> implements Serializable {
         this.success = (code == HttpStatus.HTTP_OK);
         this.result = result;
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -122,7 +130,7 @@ public class R<T> implements Serializable {
         this.errorCode = iBaseErrorCode.getErrorCode();
         this.errorMessage = iBaseErrorCode.getErrorMsg();
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -131,7 +139,7 @@ public class R<T> implements Serializable {
         this.message = httpCode.getMessage();
         this.success = (code == HttpStatus.HTTP_OK);
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -141,7 +149,7 @@ public class R<T> implements Serializable {
         this.success = (code == HttpStatus.HTTP_OK);
         this.errorMessage = errorMessage;
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -152,7 +160,7 @@ public class R<T> implements Serializable {
         this.errorMessage = errorMessage;
         this.errorCode = errorCode;
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 
@@ -164,7 +172,7 @@ public class R<T> implements Serializable {
         this.errorMessage = errorMessage;
         this.errorCode = errorCode;
         Map<String, Object> extra = new HashMap<>();
-        extra.put("traceId", RequestLocalContextHolder.traceId());
+        extra.put("traceId", TraceContextUtils.getTraceId());
         this.extra = extra;
     }
 

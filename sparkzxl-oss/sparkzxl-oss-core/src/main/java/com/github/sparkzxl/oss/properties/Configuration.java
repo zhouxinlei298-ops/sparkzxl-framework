@@ -1,16 +1,15 @@
 package com.github.sparkzxl.oss.properties;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serializable;
 import java.net.URI;
 
-import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.Pattern;
-import javax.validation.constraints.Size;
-
 /**
- * oss属性配置信息
+ * description: oss属性配置信息
  *
  * @author zhouxinlei
  * @since 2026-10-07
@@ -32,7 +31,9 @@ public class Configuration implements Serializable {
 
     private String objectPrefix = "";
 
-    /** Client Id */
+    /**
+     * Client Id
+     */
     @NotBlank(message = "OSS clientId cannot be blank")
     @Size(max = 128, message = "OSS clientId length cannot exceed 128 characters")
     private String clientId;
@@ -77,7 +78,7 @@ public class Configuration implements Serializable {
             if (uri == null
                     || uri.getHost() == null
                     || !("http".equalsIgnoreCase(uri.getScheme())
-                            || "https".equalsIgnoreCase(uri.getScheme()))
+                    || "https".equalsIgnoreCase(uri.getScheme()))
                     || uri.getUserInfo() != null
                     || uri.getFragment() != null) {
                 throw new IllegalArgumentException();

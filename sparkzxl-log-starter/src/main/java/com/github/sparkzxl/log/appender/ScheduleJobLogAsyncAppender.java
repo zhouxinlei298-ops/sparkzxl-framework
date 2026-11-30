@@ -48,9 +48,10 @@ public class ScheduleJobLogAsyncAppender extends AsyncAppender {
     @Override
     public void doAppend(ILoggingEvent event) {
         if (!isStarted() || consumer == null) {
-            return;
+            return; // 未启动或Consumer未初始化成功，不处理
         }
         try {
+            // 调用Consumer处理日志事件
             consumer.accept(event);
         } catch (Exception e) {
             addError("Consumer处理日志事件失败", e);

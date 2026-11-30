@@ -7,6 +7,7 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.List;
 
@@ -22,6 +23,7 @@ import static com.github.sparkzxl.log.properties.LogProperties.LOG_PREFIX;
 public class LogProperties implements Serializable {
 
     public static final String LOG_PREFIX = "logging";
+    @Serial
     private static final long serialVersionUID = -399144487553652642L;
 
     private String consolePattern;
@@ -36,6 +38,8 @@ public class LogProperties implements Serializable {
      * 日志告警
      */
     private AlarmProperties alarm = new AlarmProperties();
+
+
 
     /**
      * description: 日志文件配置类
@@ -108,7 +112,7 @@ public class LogProperties implements Serializable {
          *     <li><code>acks=0</code> 如果设置为0，则生产者根本不会等待来自服务器的任何确认。该记录将立即添加到套接字缓冲区并被视为已发送。这种情况下不能保证服务端已经收到记录， <code>retries</code> 配置也不会生效（因为客户端一般不会知道任何失败）。每条记录返回的偏移量将始终设置为 <code>-1</code>。
          * <li><code>acks=1</code> 这意味着领导者会将记录写入其本地日志，但会在不等待所有追随者的完全确认的情况下做出响应。在这种情况下，如果领导者在确认记录后但在追随者复制它之前立即失败，那么记录将丢失。
          * <li><code>acks=all</code> 这意味着领导者将等待完整的同步副本集来确认记录。这保证了只要至少一个同步副本保持活动状态，记录就不会丢失。这是最有力的保证。这等效于 acks=-1 设置。</ul>
-         * 请注意，启用幂等性要求此配置值为"all"。如果设置了冲突配置并且没有显式启用幂等性，则禁用幂等性。
+         * 请注意，启用幂等性要求此配置值为“all”。如果设置了冲突配置并且没有显式启用幂等性，则禁用幂等性。
          * </P>
          */
         private String acks;

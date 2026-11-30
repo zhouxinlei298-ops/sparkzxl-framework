@@ -4,17 +4,20 @@ import feign.Feign;
 import feign.InvocationHandlerFactory;
 import feign.Target;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.cloud.openfeign.CircuitBreakerNameResolver;
 import org.springframework.cloud.openfeign.FallbackFactory;
+import org.springframework.cloud.openfeign.FeignClientFactory;
 import org.springframework.cloud.openfeign.FeignClientFactoryBean;
-import org.springframework.cloud.openfeign.FeignContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.util.ReflectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -28,6 +31,8 @@ import java.util.Map;
 @SuppressWarnings(value = "all")
 public class Resilience4jFeign {
 
+    private static final String FEIGN_LAZY_ATTR_RESOLUTION = "spring.cloud.openfeign.lazy-attributes-resolution";
+
     // 构建器入口：传入熔断器注册中心
     public static Builder builder(CircuitBreakerFactory circuitBreakerFactory, boolean circuitBreakerGroupEnabled, CircuitBreakerNameResolver circuitBreakerNameResolver) {
         return new Builder(circuitBreakerFactory, circuitBreakerGroupEnabled, circuitBreakerNameResolver);
@@ -39,7 +44,7 @@ public class Resilience4jFeign {
         private final boolean circuitBreakerGroupEnabled;
         private final CircuitBreakerNameResolver circuitBreakerNameResolver;
         private ApplicationContext applicationContext; // Spring上下文
-        private FeignContext feignContext; // Feign客户端专属上下文
+        private FeignClientFactory feignClientFactory;
 
         // 构造器：初始化默认熔断配置
         public Builder(CircuitBreakerFactory circuitBreakerFactory, boolean circuitBreakerGroupEnabled, CircuitBreakerNameResolver circuitBreakerNameResolver) {
@@ -56,19 +61,37 @@ public class Resilience4jFeign {
 
         // 构建Feign实例：核心逻辑是创建方法级熔断的调用处理器
         @Override
-        public Feign build() {
+        public Feign internalBuild() {
             super.invocationHandlerFactory(new InvocationHandlerFactory() {
                 @Override
                 public InvocationHandler create(Target target, Map<Method, MethodHandler> dispatch) {
                     // 1. 从Spring上下文获取FeignClient的配置信息（fallback、fallbackFactory等）
                     GenericApplicationContext genericApplicationContext = (GenericApplicationContext) applicationContext;
-                    BeanDefinition beanDefinition = genericApplicationContext.getBeanDefinition(target.type().getName());
-                    FeignClientFactoryBean feignClientFactoryBean = (FeignClientFactoryBean) beanDefinition.getAttribute("feignClientsRegistrarFactoryBean");
+                    BeanDefinition def = genericApplicationContext.getBeanDefinition(target.type().getName());
+                    FeignClientFactoryBean feignClientFactoryBean = (FeignClientFactoryBean) def.getAttribute("feignClientsRegistrarFactoryBean");
+
+                    // If you need the attributes to be resolved lazily, set the property value to true.
+                    Boolean isLazyInit = applicationContext.getEnvironment()
+                            .getProperty(FEIGN_LAZY_ATTR_RESOLUTION, Boolean.class, false);
+                    if (isLazyInit) {
+                        /*
+                         * Due to the change of the initialization sequence,
+                         * BeanFactory.getBean will cause a circular dependency. So
+                         * FeignClientFactoryBean can only be obtained from BeanDefinition
+                         */
+                        feignClientFactoryBean = (FeignClientFactoryBean) def
+                                .getAttribute("feignClientsRegistrarFactoryBean");
+                    }
+                    else {
+                        feignClientFactoryBean = (FeignClientFactoryBean) applicationContext
+                                .getBean("&" + target.type().getName());
+                    }
 
                     // 2. 提取FeignClient的唯一标识（contextId/服务名）和降级配置
-                    String feignClientName = StringUtils.hasText(feignClientFactoryBean.getContextId())
-                            ? feignClientFactoryBean.getContextId()
-                            : feignClientFactoryBean.getName();
+                    String feignClientName = feignClientFactoryBean.getContextId();
+                    if (!StringUtils.hasText(feignClientName)) {
+                        feignClientName = (String) getFieldValue(feignClientFactoryBean, "name");
+                    }
                     Class<?> fallbackClass = feignClientFactoryBean.getFallback();
                     Class<?> fallbackFactoryClass = feignClientFactoryBean.getFallbackFactory();
 
@@ -109,12 +132,23 @@ public class Resilience4jFeign {
 
         private <T> T getFromContext(String name, String type,
                                      Class fallbackType, Class targetType) {
-            Object fallbackInstance = feignContext.getInstance(name,
+            Object fallbackInstance = feignClientFactory.getInstance(name,
                     fallbackType);
             if (fallbackInstance == null) {
                 throw new IllegalStateException(String.format(
                         "No %s instance of type %s found for feign client %s",
                         type, fallbackType, name));
+            }
+
+            // when fallback is a FactoryBean, should determine the type of instance
+            if (fallbackInstance instanceof FactoryBean<?> factoryBean) {
+                try {
+                    fallbackInstance = factoryBean.getObject();
+                }
+                catch (Exception e) {
+                    throw new IllegalStateException(type + " create fail", e);
+                }
+                fallbackType = fallbackInstance.getClass();
             }
 
             if (!targetType.isAssignableFrom(fallbackType)) {
@@ -125,11 +159,23 @@ public class Resilience4jFeign {
             return (T) fallbackInstance;
         }
 
+        private Object getFieldValue(Object instance, String fieldName) {
+            Field field = ReflectionUtils.findField(instance.getClass(), fieldName);
+            field.setAccessible(true);
+            try {
+                return field.get(instance);
+            }
+            catch (IllegalAccessException e) {
+                // ignore
+            }
+            return null;
+        }
+
         // 注入Spring上下文
         @Override
         public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
             this.applicationContext = applicationContext;
-            this.feignContext = applicationContext.getBean(FeignContext.class);
+            this.feignClientFactory = applicationContext.getBean(FeignClientFactory.class);
         }
     }
 

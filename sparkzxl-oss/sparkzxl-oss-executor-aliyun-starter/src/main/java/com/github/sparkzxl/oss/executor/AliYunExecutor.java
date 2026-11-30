@@ -25,6 +25,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.*;
 import java.net.URL;
 import java.util.ArrayList;
@@ -226,8 +228,7 @@ public class AliYunExecutor extends AbstractOssExecutor<OSSClient> {
             OSSClient ossClient = obtainClient();
             return ossClient.doesObjectExist(bucketName, objectName);
         } catch (OSSException e) {
-            log.error(
-                    "AliyunOSS unexpected error during checking whether objectName exists for"
+            log.error("AliyunOSS unexpected error during checking whether objectName exists for"
                             + " {}/{}: {}",
                     bucketName,
                     objectName,

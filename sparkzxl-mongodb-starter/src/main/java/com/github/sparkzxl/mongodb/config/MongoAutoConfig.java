@@ -4,6 +4,8 @@ import com.github.sparkzxl.mongodb.aware.AuditAwareImpl;
 import com.github.sparkzxl.mongodb.dynamic.DynamicMongoProperties;
 import com.github.sparkzxl.mongodb.event.MongoInsertEventListener;
 import com.mongodb.client.MongoClient;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,16 +24,29 @@ import org.springframework.data.mongodb.core.convert.*;
 import org.springframework.data.mongodb.core.mapping.MongoMappingContext;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
+import java.util.TimeZone;
+
 /**
  * description: MongoDB事务自动管理
  *
  * @author zhouxinlei
  */
+@Slf4j
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass({MongoClient.class})
 @EnableTransactionManagement
 @EnableMongoAuditing
 public class MongoAutoConfig {
+
+    @PostConstruct
+    public void setDefaultTimezone() {
+        TimeZone defaultTz = TimeZone.getDefault();
+        log.info("jvm环境默认时区：{}",defaultTz.getID());
+        if (!"Asia/Shanghai".equals(defaultTz.getID())) {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Shanghai"));
+            log.info("jvm环境已切换至时区：{}","Asia/Shanghai");
+        }
+    }
 
     @Bean
     public AuditorAware<String> auditorAware() {
