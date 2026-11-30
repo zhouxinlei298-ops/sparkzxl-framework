@@ -4,7 +4,13 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a537460b-e276-4ff9-9a5a-b597b96b3273" name="更改" comment="otel流程图更新" />
+    <list default="true" id="a537460b-e276-4ff9-9a5a-b597b96b3273" name="更改" comment="otel流程图更新">
+      <change beforePath="$PROJECT_DIR$/sparkzxl-boot-starter/src/main/java/com/github/sparkzxl/boot/filter/BootContextFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/sparkzxl-boot-starter/src/main/java/com/github/sparkzxl/boot/filter/BootContextFilter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/sparkzxl-boot-starter/src/test/java/com/github/sparkzxl/boot/filter/BootContextFilterTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/sparkzxl-boot-starter/src/test/java/com/github/sparkzxl/boot/filter/BootContextFilterTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/sparkzxl-distributed-cloud-starter/src/main/java/com/github/sparkzxl/distributed/cloud/http/HttpRpcContextContributor.java" beforeDir="false" afterPath="$PROJECT_DIR$/sparkzxl-distributed-cloud-starter/src/main/java/com/github/sparkzxl/distributed/cloud/http/HttpRpcContextContributor.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/sparkzxl-job-executor-starter/src/main/java/com/github/sparkzxl/job/log/XxlJobLogEventConsumer.java" beforeDir="false" afterPath="$PROJECT_DIR$/sparkzxl-job-executor-starter/src/main/java/com/github/sparkzxl/job/log/XxlJobLogEventConsumer.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/context/FileUploadContext.java" beforeDir="false" afterPath="$PROJECT_DIR$/sparkzxl-oss/sparkzxl-oss-core/src/main/java/com/github/sparkzxl/oss/context/FileUploadContext.java" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -28,7 +34,7 @@
     </option>
   </component>
   <component name="Git.Merge.Settings">
-    <option name="BRANCH" value="feat-middleware-upgrade" />
+    <option name="BRANCH" value="feature-otel" />
   </component>
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
