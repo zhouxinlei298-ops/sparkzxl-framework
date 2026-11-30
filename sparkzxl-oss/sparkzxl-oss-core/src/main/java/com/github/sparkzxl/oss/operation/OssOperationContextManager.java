@@ -47,6 +47,15 @@ public final class OssOperationContextManager {
     }
 
     /**
+     * 判断当前线程是否已绑定显式操作域。
+     *
+     * @return 已绑定有效操作域时返回 true
+     */
+    public static boolean hasScope() {
+        return OssOperationContextBinder.current() != null;
+    }
+
+    /**
      * 获取当前域的句柄，缺少操作域时拒绝访问。
      *
      * @return 当前线程绑定的有效操作句柄

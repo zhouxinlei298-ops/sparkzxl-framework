@@ -36,4 +36,9 @@ public class OssProperties {
      */
     private String path;
 
+    /**
+     * 显式操作域的默认客户端标识；多客户端或非 YAML 注册时必须配置
+     */
+    private String defaultClientId;
+
 }

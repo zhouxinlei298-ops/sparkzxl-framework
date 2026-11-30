@@ -4,7 +4,7 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a537460b-e276-4ff9-9a5a-b597b96b3273" name="更改" comment="代码更新" />
+    <list default="true" id="a537460b-e276-4ff9-9a5a-b597b96b3273" name="更改" comment="otel流程图更新" />
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -33,7 +33,7 @@
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="feature-3.x" />
+        <entry key="$PROJECT_DIR$" value="feature-otel" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -51,7 +51,7 @@
   }
 }</component>
   <component name="HighlightingSettingsPerFile">
-    <setting file="jar://$USER_HOME$/Documents/maven/repository/org/mybatis/mybatis/3.5.7/mybatis-3.5.7-sources.jar!/org/apache/ibatis/exceptions/TooManyResultsException.java" root0="SKIP_INSPECTION" />
+    <setting file="jar://$MAVEN_REPOSITORY$/org/mybatis/mybatis/3.5.7/mybatis-3.5.7-sources.jar!/org/apache/ibatis/exceptions/TooManyResultsException.java" root0="SKIP_INSPECTION" />
   </component>
   <component name="KubernetesApiPersistence">{}</component>
   <component name="KubernetesApiProvider">{
@@ -180,7 +180,7 @@
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
     &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;release-20261115&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feature-3.x&quot;,
     &quot;jdk.selected.JAVA_MODULE&quot;: &quot;1.8&quot;,
     &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
     &quot;last_opened_file_path&quot;: &quot;/Users/zhouxinlei/IdeaProjects/apollo-user-project/spark/sparkzxl-framework&quot;,
@@ -1093,14 +1093,26 @@
       <workItem from="1794793265621" duration="26000" />
       <workItem from="1794813649544" duration="1930000" />
       <workItem from="1794821957879" duration="189000" />
-    </task>
-    <task id="LOCAL-00301" summary="链路传递&amp;&amp;日志代码更新">
-      <option name="closed" value="true" />
-      <created>1778758760138</created>
-      <option name="number" value="00301" />
-      <option name="presentableId" value="LOCAL-00301" />
-      <option name="project" value="LOCAL" />
-      <updated>1778758760138</updated>
+      <workItem from="1795656177526" duration="588000" />
+      <workItem from="1795674162668" duration="2000" />
+      <workItem from="1795674471535" duration="5000" />
+      <workItem from="1795675066171" duration="7000" />
+      <workItem from="1795675452755" duration="1788000" />
+      <workItem from="1795685782816" duration="5000" />
+      <workItem from="1795687819099" duration="2953000" />
+      <workItem from="1795693974405" duration="37000" />
+      <workItem from="1795696493340" duration="1255000" />
+      <workItem from="1795763864404" duration="1283000" />
+      <workItem from="1795780954424" duration="1135000" />
+      <workItem from="1795790283579" duration="112000" />
+      <workItem from="1795791035261" duration="1345000" />
+      <workItem from="1796000215641" duration="11000" />
+      <workItem from="1796001991849" duration="178000" />
+      <workItem from="1796002686300" duration="421000" />
+      <workItem from="1796005334785" duration="1000" />
+      <workItem from="1796017295684" duration="266000" />
+      <workItem from="1796018008039" duration="288000" />
+      <workItem from="1796018453601" duration="99000" />
     </task>
     <task id="LOCAL-00302" summary="链路传递&amp;&amp;日志代码更新">
       <option name="closed" value="true" />
@@ -1486,7 +1498,15 @@
       <option name="project" value="LOCAL" />
       <updated>1794704920161</updated>
     </task>
-    <option name="localTasksCounter" value="350" />
+    <task id="LOCAL-00350" summary="otel流程图更新">
+      <option name="closed" value="true" />
+      <created>1795831432269</created>
+      <option name="number" value="00350" />
+      <option name="presentableId" value="LOCAL-00350" />
+      <option name="project" value="LOCAL" />
+      <updated>1795831432269</updated>
+    </task>
+    <option name="localTasksCounter" value="351" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -1536,7 +1556,6 @@
     </option>
   </component>
   <component name="VcsManagerConfiguration">
-    <MESSAGE value="dubbo-starter更改" />
     <MESSAGE value="3.x更新" />
     <MESSAGE value="java.version统一8" />
     <MESSAGE value="版本更新" />
@@ -1561,7 +1580,8 @@
     <MESSAGE value="jackson-bom版本更新" />
     <MESSAGE value="oss更新" />
     <MESSAGE value="代码更新" />
-    <option name="LAST_COMMIT_MESSAGE" value="代码更新" />
+    <MESSAGE value="otel流程图更新" />
+    <option name="LAST_COMMIT_MESSAGE" value="otel流程图更新" />
   </component>
   <component name="XSLT-Support.FileAssociations.UIState">
     <expand />

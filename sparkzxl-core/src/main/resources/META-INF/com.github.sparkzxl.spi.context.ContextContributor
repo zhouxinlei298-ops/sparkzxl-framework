@@ -1,0 +1,3 @@
+mdc=com.github.sparkzxl.core.context.MdcContextContributor
+request=com.github.sparkzxl.core.context.RequestContextContributor
+otel=com.github.sparkzxl.core.context.OtelContextContributor

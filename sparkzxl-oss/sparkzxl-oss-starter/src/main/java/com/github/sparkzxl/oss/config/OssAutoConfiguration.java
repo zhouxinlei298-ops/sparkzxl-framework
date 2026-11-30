@@ -6,6 +6,7 @@ import com.github.sparkzxl.oss.creator.OssClientCreator;
 import com.github.sparkzxl.oss.creator.OssClientFactory;
 import com.github.sparkzxl.oss.enums.RegisterMode;
 import com.github.sparkzxl.oss.executor.OssExecutorFactoryContext;
+import com.github.sparkzxl.oss.operation.OssDefaultClientResolver;
 import com.github.sparkzxl.oss.properties.OssProperties;
 import com.github.sparkzxl.oss.provider.FileOssConfigProvider;
 import com.github.sparkzxl.oss.provider.JdbcOssConfigProvider;
@@ -101,9 +102,28 @@ public class OssAutoConfiguration {
         return ossTemplate;
     }
 
+    /**
+     * 注册默认 OSS 客户端标识解析器。
+     *
+     * @param ossProperties OSS 启动配置
+     * @return 默认客户端标识解析器
+     */
     @Bean
-    public FileUploadContext fileUploadContext() {
-        return new FileUploadContext();
+    @ConditionalOnMissingBean(OssDefaultClientResolver.class)
+    public OssDefaultClientResolver ossDefaultClientResolver(OssProperties ossProperties) {
+        return new OssDefaultClientResolver(ossProperties);
+    }
+
+    /**
+     * 建立文件上传编排组件；无显式操作域时按默认客户端自动建域。
+     *
+     * @param ossDefaultClientResolver 默认客户端标识解析器
+     * @return 文件上传编排组件
+     */
+    @Bean
+    public FileUploadContext fileUploadContext(
+            OssDefaultClientResolver ossDefaultClientResolver) {
+        return new FileUploadContext(ossDefaultClientResolver);
     }
 
 }

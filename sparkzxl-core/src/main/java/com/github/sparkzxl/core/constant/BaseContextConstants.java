@@ -80,11 +80,14 @@ public class BaseContextConstants {
      * 是否boot项目
      */
     public static final String IS_BOOT = "boot";
-
     /**
-     * MDC 中 trace_id 的 key
+     * 日志链路追踪id信息头
      */
-    public static final String TRACE_ID = "trace_id";
+    public static final String TRACE_ID_HEADER = "traceId";
+    /**
+     * 日志链路追踪id日志标志
+     */
+    public static final String LOG_TRACE_ID = "trace_id";
     /**
      * 角色资源常量
      */

@@ -3,7 +3,7 @@ package com.github.sparkzxl.distributed.cloud.loadbalancer;
 import cn.hutool.core.util.IdUtil;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
-import com.github.sparkzxl.core.util.TraceContextUtils;
+import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import lombok.extern.slf4j.Slf4j;
@@ -88,17 +88,19 @@ public class TracedRoundRobinLoadBalancer implements ReactorServiceInstanceLoadB
         }
         // 去重实例列表
         serviceInstances = serviceInstances.stream().distinct().collect(Collectors.toList());
-        // 获取请求唯一标识（替代原traceId逻辑，可根据实际需求调整）
-        String traceId = getTraceIdFromRequest(request);
+        // trace 真值来自 OTel Context；无有效 trace 时本次选择使用随机维度。
+        String traceId = getTraceId();
         return getInstanceResponseByRoundRobin(traceId, serviceInstances);
     }
 
-    private String getTraceIdFromRequest(Request request) {
-        String traceId = TraceContextUtils.getTraceId();
-        if (!"N/A".equals(traceId) && StringUtils.isNotEmpty(traceId)) {
-            return traceId;
-        }
-        return IdUtil.fastSimpleUUID() + "." + IdUtil.getSnowflakeNextId();
+    /**
+     * 从 OTel 当前上下文获取唯一标识 traceId。
+     *
+     * @return  String
+     */
+    private String getTraceId() {
+        String traceId = SpringContextUtils.getTraceId();
+        return StringUtils.isEmpty(traceId) ? IdUtil.fastSimpleUUID() : traceId;
     }
 
     public Response<ServiceInstance> getInstanceResponseByRoundRobin(String traceId, List<ServiceInstance> serviceInstances) {

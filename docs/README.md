@@ -83,7 +83,6 @@
 - [Spring Cloud Alibaba Sentinel实现熔断与限流](forward/222)
 - [Spring Cloud Alibaba Seata 分布式事务问题](forward/222)
 - [Spring-cloud-gateway-oauth2 实现统一认证和鉴权](forward/222)
-- [Spring Cloud Skywalking链路追踪](forward/222)
 - [Spring Cloud 微服务聚合swagger文档](forward/222)
 - [我用AmazonS3解决了众多云厂商oss的痛点](forward/distributed/我用AmazonS3解决了众多云厂商oss的痛点.md)
 - [ELK+Filebeat+Kafka分布式日志管理平台搭建](forward/distributed/分布式架构之ELK+Filebeat+Kafka分布式日志管理平台搭建.md)
@@ -98,7 +97,6 @@
 - [Jenkins实战之流水线](forward/deploy/Jenkins实战之流水线.md)
 - [Jenkins实战之流水线语法详解](forward/deploy/Jenkins实战之流水线语法详解.md)
 - [Jenkins实战之流水线应用部署](forward/deploy/Jenkins实战之流水线应用部署.md)
-- [链路追踪实战之SkyWalking环境搭建](forward/distributed/链路追踪实战之SkyWalking环境搭建.md)
 - [链路追踪实战之JDK镜像制作](forward/distributed/链路追踪实战之JDK镜像制作.md)
 
 ## 组件功能介绍
