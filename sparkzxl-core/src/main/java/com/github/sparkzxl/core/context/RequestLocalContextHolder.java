@@ -2,6 +2,7 @@ package com.github.sparkzxl.core.context;
 
 import cn.hutool.core.convert.Convert;
 import com.github.sparkzxl.core.constant.BaseContextConstants;
+import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.github.sparkzxl.core.util.ListUtils;
 import com.github.sparkzxl.core.util.StrPool;
 import com.google.common.collect.Lists;
@@ -120,12 +121,17 @@ public class RequestLocalContextHolder {
         return get(BaseContextConstants.TENANT_ID, String.class, StrPool.EMPTY);
     }
 
+    @Deprecated
     public static void setTraceId(String traceId) {
-        set(BaseContextConstants.TRACE_ID_HEADER, traceId);
+        // trace 只保留 OTel Context 一份真值；保留 API 避免消费方编译期批量失败。
     }
 
+    /**
+     * @deprecated 只读投影，下一版本删除；trace 真值只来自 {@link TraceIdContext}。
+     */
+    @Deprecated
     public static String traceId() {
-        return get(BaseContextConstants.TRACE_ID_HEADER, String.class, "N/A");
+        return SpringContextUtils.getTraceId();
     }
 
     public static void setTenantId(String val) {

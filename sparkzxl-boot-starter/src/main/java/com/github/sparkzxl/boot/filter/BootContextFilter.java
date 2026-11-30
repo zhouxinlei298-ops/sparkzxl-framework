@@ -42,12 +42,10 @@ public class BootContextFilter extends OncePerRequestFilter implements Ordered {
                 RequestLocalContextHolder.set(header, request.getHeader(header));
             }
 
-            String traceId = request.getHeader(BaseContextConstants.TRACE_ID_HEADER);
-            if (StringUtils.isEmpty(traceId) || "N/A".equalsIgnoreCase(traceId)) {
-                traceId = SpringContextUtils.getTraceId();
+            String traceId = SpringContextUtils.getTraceId();
+            if (StringUtils.isNotEmpty(traceId)) {
+                MDC.put(BaseContextConstants.LOG_TRACE_ID, traceId);
             }
-            RequestLocalContextHolder.setTraceId(traceId);
-            MDC.put(BaseContextConstants.LOG_TRACE_ID, traceId);
 
             String tenantId = request.getHeader(BaseContextConstants.TENANT_ID);
             MDC.put(BaseContextConstants.TENANT_ID,

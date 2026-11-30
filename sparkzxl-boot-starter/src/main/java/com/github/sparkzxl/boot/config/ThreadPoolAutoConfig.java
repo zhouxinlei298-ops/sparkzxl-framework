@@ -1,7 +1,6 @@
 package com.github.sparkzxl.boot.config;
 
 
-import com.alibaba.ttl.threadpool.TtlExecutors;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.stream.Stream;

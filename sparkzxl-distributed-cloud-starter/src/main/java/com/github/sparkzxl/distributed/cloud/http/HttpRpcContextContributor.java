@@ -1,0 +1,49 @@
+package com.github.sparkzxl.distributed.cloud.http;
+
+import com.github.sparkzxl.core.context.RpcContextHeaders;
+import com.github.sparkzxl.core.context.RequestContextHelper;
+import com.github.sparkzxl.core.context.RequestLocalContextHolder;
+import com.github.sparkzxl.core.util.HttpRequestUtils;
+import com.github.sparkzxl.core.spring.SpringContextUtils;
+import com.github.sparkzxl.spi.context.RpcContextContributor;
+
+import javax.servlet.http.HttpServletRequest;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * HTTP 业务上下文跨进程 contributor。
+ *
+ * @author zhouxinlei
+ * @since 2026-11-26
+ */
+public class HttpRpcContextContributor implements RpcContextContributor {
+
+    @Override
+    public int order() {
+        return 0;
+    }
+
+    @Override
+    public Map<String, String> serialize() {
+        Map<String, String> payload = new LinkedHashMap<>();
+        Set<String> propagateHeaders = RpcContextHeaders.resolve(SpringContextUtils.getPropertyOrNull(RpcContextHeaders.PROPERTY));
+        HttpServletRequest request = RequestContextHelper.getHttpServletRequestOrNull();
+        for (String headerName : propagateHeaders) {
+            String value = request == null ? null : HttpRequestUtils.getHeader(request, headerName);
+            if (value == null || value.trim().isEmpty()) {
+                value = RequestLocalContextHolder.get(headerName);
+            }
+            if (value != null && !value.trim().isEmpty()) {
+                payload.put(headerName, value);
+            }
+        }
+        return payload;
+    }
+
+    @Override
+    public void deserialize(Map<String, String> payload) {
+        // HTTP 入站恢复由宿主 Filter 完成；客户端侧序列化不需要反序列化。
+    }
+}

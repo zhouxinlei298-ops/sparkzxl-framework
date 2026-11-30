@@ -144,11 +144,29 @@ public class SpringContextUtils implements ApplicationContextAware {
      * @since 5.3.3
      */
     public static String getTraceId() {
-        TraceIdContext traceIdContext = applicationContext.getBean(TraceIdContext.class);
-        if (ObjectUtils.isNotEmpty(traceIdContext)) {
-            return traceIdContext.getTraceId();
+        if (applicationContext == null) {
+            return "";
+        }
+        TraceIdContext traceIdContext = applicationContext.getBeanProvider(TraceIdContext.class).getIfAvailable();
+        if (traceIdContext != null) {
+            String traceId = traceIdContext.getTraceId();
+            return traceId == null ? "" : traceId;
         }
         return "";
+    }
+
+    public static TraceIdContext getTraceIdContext() {
+        if (applicationContext == null) {
+            return null;
+        }
+        return applicationContext.getBeanProvider(TraceIdContext.class).getIfAvailable();
+    }
+
+    public static String getPropertyOrNull(String name) {
+        if (applicationContext == null) {
+            return null;
+        }
+        return applicationContext.getEnvironment().getProperty(name);
     }
 
 }

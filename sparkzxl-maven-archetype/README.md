@@ -132,7 +132,6 @@ CREATE TABLE `sys_user`
 | 规则引擎 | sparkzxl-drools-starter | |
 | 接口签名（国密 SM3） | sparkzxl-signature-client / signature-server | |
 | 策略模式骨架 | sparkzxl-patterns-starter | |
-| 网关插件 | sparkzxl-gateway-plugin-autoconfigure | 网关侧过滤器/鉴权扩展 |
 
 ## 与框架的持续兼容
 

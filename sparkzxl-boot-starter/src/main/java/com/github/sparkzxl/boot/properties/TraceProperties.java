@@ -1,6 +1,5 @@
 package com.github.sparkzxl.boot.properties;
 
-import com.github.sparkzxl.core.constant.enums.TraceTypeEnum;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -18,6 +17,4 @@ public class TraceProperties implements Serializable {
 
     private static final long serialVersionUID = -5090063299334539530L;
     private boolean enabled = true;
-
-    private TraceTypeEnum type = TraceTypeEnum.LOCAL;
 }

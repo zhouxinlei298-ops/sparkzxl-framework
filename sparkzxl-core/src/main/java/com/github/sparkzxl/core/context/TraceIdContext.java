@@ -11,4 +11,16 @@ public interface TraceIdContext {
     String getTraceId();
 
     String type();
+
+    default String getSpanId() {
+        return null;
+    }
+
+    default boolean fromSpan() {
+        return true;
+    }
+
+    default boolean isValid() {
+        return getTraceId() != null && !getTraceId().isEmpty();
+    }
 }

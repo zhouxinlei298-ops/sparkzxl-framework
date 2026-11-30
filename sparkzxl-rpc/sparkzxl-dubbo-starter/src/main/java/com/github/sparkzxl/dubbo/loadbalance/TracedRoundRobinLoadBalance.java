@@ -1,9 +1,8 @@
 package com.github.sparkzxl.dubbo.loadbalance;
 
-import cn.hutool.core.util.IdUtil;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.LoadingCache;
-import com.github.sparkzxl.core.context.RequestLocalContextHolder;
+import com.github.sparkzxl.core.spring.SpringContextUtils;
 import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 import lombok.extern.slf4j.Slf4j;
@@ -74,9 +73,9 @@ public class TracedRoundRobinLoadBalance extends AbstractLoadBalance {
     }
 
     private String getTraceId() {
-        String traceId = RequestLocalContextHolder.traceId();
+        String traceId = SpringContextUtils.getTraceId();
         if (StringUtils.isEmpty(traceId) || "N/A".equals(traceId)) {
-            return IdUtil.fastSimpleUUID() + "." + IdUtil.getSnowflakeNextId();
+            return UUID.randomUUID().toString();
         }
         return traceId;
     }

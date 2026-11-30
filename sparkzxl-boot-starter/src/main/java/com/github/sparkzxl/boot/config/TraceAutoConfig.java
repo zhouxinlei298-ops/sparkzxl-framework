@@ -1,10 +1,10 @@
 package com.github.sparkzxl.boot.config;
 
 import com.github.sparkzxl.boot.properties.TraceProperties;
-import com.github.sparkzxl.core.context.LocalTraceIdContext;
-import com.github.sparkzxl.core.context.SkywalkingTraceIdContext;
+import com.github.sparkzxl.core.context.OtelTraceIdContext;
 import com.github.sparkzxl.core.context.TraceIdContext;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -23,14 +23,10 @@ import org.springframework.context.annotation.Configuration;
 public class TraceAutoConfig {
 
     @Bean
-    @ConditionalOnProperty(name = "spring.trace.type", havingValue = "skywalking")
-    public TraceIdContext traceIdContext() {
-        return new SkywalkingTraceIdContext();
-    }
-
-    @Bean
-    @ConditionalOnProperty(name = "spring.trace.type", havingValue = "local", matchIfMissing = true)
-    public TraceIdContext localTraceIdContext() {
-        return new LocalTraceIdContext();
+    public TraceIdContext traceIdContext(Environment environment) {
+        if (environment.containsProperty("spring.trace.type")) {
+            log.warn("spring.trace.type is removed; OpenTelemetry is the only trace implementation");
+        }
+        return new OtelTraceIdContext();
     }
 }
