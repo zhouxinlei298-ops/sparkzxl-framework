@@ -9,7 +9,7 @@
     <packaging>pom</packaging>
     <name>sparkzxl-framework</name>
     <description>sparkzxl framework</description>
-    <url>https://github.com/zhouxinlei828/sparkzxl-framework</url>
+    <url>https://github.com/zhouxinlei298-ops/sparkzxl-framework</url>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -81,12 +81,12 @@
             <roles>
                 <role>Java Development Engineer</role>
             </roles>
-            <url>https://zhouxinlei828.github.io/sparkzxl-framework</url>
+            <url>https://zhouxinlei298-ops.github.io/sparkzxl-framework</url>
         </developer>
     </developers>
     <scm>
-        <url>https://github.com/zhouxinlei828/sparkzxl-framework</url>
-        <connection>https://github.com/zhouxinlei828/sparkzxl-framework.git</connection>
+        <url>https://github.com/zhouxinlei298-ops/sparkzxl-framework</url>
+        <connection>https://github.com/zhouxinlei298-ops/sparkzxl-framework.git</connection>
     </scm>
 
     <dependencyManagement>
