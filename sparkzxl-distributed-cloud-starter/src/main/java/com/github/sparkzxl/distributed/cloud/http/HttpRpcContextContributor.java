@@ -5,6 +5,7 @@ import com.github.sparkzxl.core.context.RequestContextHelper;
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.util.HttpRequestUtils;
 import com.github.sparkzxl.core.spring.SpringContextUtils;
+import com.github.sparkzxl.spi.Join;
 import com.github.sparkzxl.spi.context.RpcContextContributor;
 
 import javax.servlet.http.HttpServletRequest;
@@ -18,6 +19,7 @@ import java.util.Set;
  * @author zhouxinlei
  * @since 2026-11-26
  */
+@Join
 public class HttpRpcContextContributor implements RpcContextContributor {
 
     @Override
