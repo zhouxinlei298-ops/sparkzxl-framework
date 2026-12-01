@@ -3,6 +3,7 @@ package com.github.sparkzxl.dubbo.context;
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.context.RpcContextHeaders;
 import com.github.sparkzxl.core.spring.SpringContextUtils;
+import com.github.sparkzxl.spi.Join;
 import com.github.sparkzxl.spi.context.RpcContextContributor;
 
 import java.util.Collections;
@@ -15,6 +16,7 @@ import java.util.Set;
  * @author zhouxinlei
  * @since 2026-11-26
  */
+@Join
 public class DubboRpcContextContributor implements RpcContextContributor {
 
     @Override

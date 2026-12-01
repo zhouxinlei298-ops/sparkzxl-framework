@@ -74,7 +74,7 @@ public class TracedRoundRobinLoadBalance extends AbstractLoadBalance {
 
     private String getTraceId() {
         String traceId = SpringContextUtils.getTraceId();
-        if (StringUtils.isEmpty(traceId) || "N/A".equals(traceId)) {
+        if (StringUtils.isBlank(traceId)) {
             return UUID.randomUUID().toString();
         }
         return traceId;
