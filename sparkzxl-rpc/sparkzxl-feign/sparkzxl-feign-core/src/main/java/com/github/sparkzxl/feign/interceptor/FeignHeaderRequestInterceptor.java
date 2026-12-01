@@ -8,7 +8,7 @@ import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import com.github.sparkzxl.feign.properties.FeignProperties;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
-import org.apache.seata.core.context.RootContext;
+import com.github.sparkzxl.core.context.SeataXidSupport;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -36,13 +36,8 @@ public class FeignHeaderRequestInterceptor implements RequestInterceptor {
 
     @Override
     public void apply(RequestTemplate template) {
-        if (feignProperties.getSeata().isEnabled()) {
-            String xid = RootContext.getXID();
-            log.debug("Feign拦截器加载，当前XID：{}", xid);
-            if (StrUtil.isNotEmpty(xid)) {
-                template.header(RootContext.KEY_XID, xid);
-            }
-        }
+        // XID 传播唯一实现（与 RestTemplate 共用；门控 feign.seata.enabled）
+        SeataXidSupport.appendXid(template::header);
         Map<String, String> payload = RpcContextPropagation.serializeAll();
         payload.forEach((headerName, headerValue) -> {
             if (StrUtil.isNotEmpty(headerValue)) {
