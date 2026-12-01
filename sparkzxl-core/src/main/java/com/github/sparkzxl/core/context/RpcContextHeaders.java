@@ -35,11 +35,17 @@ public final class RpcContextHeaders {
         return DEFAULT_HEADERS;
     }
 
+    /**
+     * 解析传播头：默认集为基线，配置项仅作为增量追加（禁止键始终过滤）。
+     *
+     * @param configuredHeaders 服务级增量配置（逗号或分号分隔），可为空
+     * @return 实际传播头集合
+     */
     public static Set<String> resolve(String configuredHeaders) {
+        Set<String> headers = new LinkedHashSet<>(DEFAULT_HEADERS);
         if (configuredHeaders == null || configuredHeaders.trim().isEmpty()) {
-            return defaults();
+            return headers;
         }
-        Set<String> headers = new LinkedHashSet<>();
         for (String headerName : configuredHeaders.split("[,;]")) {
             String normalizedHeader = headerName.trim();
             if (!normalizedHeader.isEmpty() && !isForbidden(normalizedHeader)) {
