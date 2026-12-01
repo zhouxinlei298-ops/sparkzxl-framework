@@ -8,7 +8,7 @@ import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import com.github.sparkzxl.feign.properties.FeignProperties;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
-import org.apache.seata.core.context.RootContext;
+import com.github.sparkzxl.core.context.SeataXidSupport;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -31,24 +31,32 @@ public class FeignHeaderRequestInterceptor implements RequestInterceptor {
     @Autowired
     public void setFeignProperties(FeignProperties feignProperties) {
         this.feignProperties = feignProperties;
-        FeignHeaderPropagation.register(feignProperties.getInterceptor().getHeaderList());
+        warnDeprecatedHeaderList(feignProperties.getInterceptor().getHeaderList());
     }
 
     @Override
     public void apply(RequestTemplate template) {
-        if (feignProperties.getSeata().isEnabled()) {
-            String xid = RootContext.getXID();
-            log.debug("Feign拦截器加载，当前XID：{}", xid);
-            if (StrUtil.isNotEmpty(xid)) {
-                template.header(RootContext.KEY_XID, xid);
-            }
-        }
+        // XID 传播唯一实现（与 RestTemplate 共用；门控 feign.seata.enabled）
+        SeataXidSupport.appendXid(template::header);
         Map<String, String> payload = RpcContextPropagation.serializeAll();
         payload.forEach((headerName, headerValue) -> {
             if (StrUtil.isNotEmpty(headerValue)) {
                 template.header(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
+    }
+
+    private void warnDeprecatedHeaderList(java.util.List<String> headerList) {
+        if (headerList == null) {
+            return;
+        }
+        for (String header : headerList) {
+            if (StrUtil.isNotEmpty(header)
+                    && !com.github.sparkzxl.core.context.RpcContextHeaders.defaults().contains(header.trim())) {
+                log.warn("feign.interceptor.header-list 已废弃且不再生效，请将传播头 {} 迁移至配置项 {}（HTTP/Dubbo 共用）",
+                        header.trim(), com.github.sparkzxl.core.context.RpcContextHeaders.PROPERTY);
+            }
+        }
     }
 
 }

@@ -1,8 +1,11 @@
 package com.github.sparkzxl.oss.client;
 
+import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import io.minio.*;
 import io.minio.messages.Part;
+
+import java.util.concurrent.CompletableFuture;
 
 /**
  * description: Custom Minio Client
@@ -68,6 +71,39 @@ public class CustomMinioClient extends MinioAsyncClient {
      */
     public ListPartsResponse listMultipart(String bucketName, String region, String objectName, Integer maxParts, Integer partNumberMarker, String uploadId, Multimap<String, String> extraHeaders, Multimap<String, String> extraQueryParams) throws Exception {
         return super.listPartsAsync(bucketName, region, objectName, maxParts, partNumberMarker, uploadId, extraHeaders, extraQueryParams).get();
+    }
+
+    /**
+     * 异步写入完整对象（单次 PUT）。
+     *
+     * <p>字节数组由供应商客户端异步发送，请求完成前不得被修改。</p>
+     *
+     * @param bucketName  桶名称
+     * @param objectName  oss对象名称
+     * @param data        完整对象字节
+     * @param contentType 对象媒体类型
+     * @return ObjectWriteResponse
+     */
+    public CompletableFuture<ObjectWriteResponse> uploadWholeObjectAsync(String bucketName, String objectName, byte[] data, String contentType) throws Exception {
+        Multimap<String, String> headers = HashMultimap.create();
+        headers.put("Content-Type", contentType);
+        return super.putObjectAsync(bucketName, null, objectName, data, data.length, headers, null);
+    }
+
+    /**
+     * 异步上传单个分片。
+     *
+     * <p>字节数组由供应商客户端异步发送，请求完成前不得被修改。</p>
+     *
+     * @param bucketName 桶名称
+     * @param objectName oss对象名称
+     * @param data       完整分片字节
+     * @param uploadId   供应商分片上传标识
+     * @param partNumber 分片编号，从 1 开始
+     * @return UploadPartResponse
+     */
+    public CompletableFuture<UploadPartResponse> uploadPartBytesAsync(String bucketName, String objectName, byte[] data, String uploadId, int partNumber) throws Exception {
+        return super.uploadPartAsync(bucketName, null, objectName, data, data.length, uploadId, partNumber, null, null);
     }
 
     /**

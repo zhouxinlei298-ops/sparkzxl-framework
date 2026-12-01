@@ -22,11 +22,13 @@ class RpcContextHeadersTest {
     }
 
     @Test
-    void configuredHeadersOverrideDefaultsAndForbiddenHeadersRemainBlocked() {
-        Set<String> headers = RpcContextHeaders.resolve("tenantId,areaCode,gray-flag,x-authorization-oauth");
+    void configuredHeadersExtendDefaultsAndForbiddenHeadersRemainBlocked() {
+        Set<String> headers = RpcContextHeaders.resolve("areaCode,gray-flag,x-authorization-oauth");
 
-        assertEquals(new LinkedHashSet<>(Arrays.asList("tenantId", "gray-flag")), headers);
+        // 配置仅增量追加：默认集保持，禁止键被过滤
+        assertTrue(headers.containsAll(RpcContextHeaders.defaults()));
         assertTrue(headers.contains("gray-flag"));
+        assertEquals(RpcContextHeaders.defaults().size() + 1, headers.size());
         assertFalse(headers.contains("areaCode"));
         assertFalse(headers.contains("x-authorization-oauth"));
     }
