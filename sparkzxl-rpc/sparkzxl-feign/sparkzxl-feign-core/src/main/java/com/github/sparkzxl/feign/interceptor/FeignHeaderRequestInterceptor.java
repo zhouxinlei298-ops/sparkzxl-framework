@@ -31,7 +31,7 @@ public class FeignHeaderRequestInterceptor implements RequestInterceptor {
     @Autowired
     public void setFeignProperties(FeignProperties feignProperties) {
         this.feignProperties = feignProperties;
-        FeignHeaderPropagation.register(feignProperties.getInterceptor().getHeaderList());
+        warnDeprecatedHeaderList(feignProperties.getInterceptor().getHeaderList());
     }
 
     @Override
@@ -49,6 +49,19 @@ public class FeignHeaderRequestInterceptor implements RequestInterceptor {
                 template.header(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
+    }
+
+    private void warnDeprecatedHeaderList(java.util.List<String> headerList) {
+        if (headerList == null) {
+            return;
+        }
+        for (String header : headerList) {
+            if (StrUtil.isNotEmpty(header)
+                    && !com.github.sparkzxl.core.context.RpcContextHeaders.defaults().contains(header.trim())) {
+                log.warn("feign.interceptor.header-list 已废弃且不再生效，请将传播头 {} 迁移至配置项 {}（HTTP/Dubbo 共用）",
+                        header.trim(), com.github.sparkzxl.core.context.RpcContextHeaders.PROPERTY);
+            }
+        }
     }
 
 }
