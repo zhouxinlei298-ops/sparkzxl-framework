@@ -5,11 +5,13 @@ import com.github.sparkzxl.core.context.RequestContextHelper;
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.util.HttpRequestUtils;
 import com.github.sparkzxl.core.spring.SpringContextUtils;
+import com.github.sparkzxl.feign.interceptor.FeignHeaderPropagation;
 import com.github.sparkzxl.spi.Join;
 import com.github.sparkzxl.spi.context.RpcContextContributor;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,7 +32,10 @@ public class HttpRpcContextContributor implements RpcContextContributor {
     @Override
     public Map<String, String> serialize() {
         Map<String, String> payload = new LinkedHashMap<>();
-        Set<String> propagateHeaders = RpcContextHeaders.resolve(SpringContextUtils.getPropertyOrNull(RpcContextHeaders.PROPERTY));
+        Set<String> propagateHeaders = new LinkedHashSet<>(
+                RpcContextHeaders.resolve(SpringContextUtils.getPropertyOrNull(RpcContextHeaders.PROPERTY)));
+        // feign.interceptor.header-list 扩展头（FeignHeaderPropagation 注册表）
+        propagateHeaders.addAll(FeignHeaderPropagation.getHeaders());
         HttpServletRequest request = RequestContextHelper.getHttpServletRequestOrNull();
         for (String headerName : propagateHeaders) {
             String value = request == null ? null : HttpRequestUtils.getHeader(request, headerName);

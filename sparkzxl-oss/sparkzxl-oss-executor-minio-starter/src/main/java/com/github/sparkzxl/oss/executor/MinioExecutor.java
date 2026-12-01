@@ -51,6 +51,11 @@ public class MinioExecutor extends AbstractOssExecutor<CustomMinioClient> {
     private static final String BUCKET_PARAM = "${bucket}";
 
     /**
+     * 流式上传默认在途分片数；堆占用约为（在途数 + 1）× 分片大小。
+     */
+    private static final int DEFAULT_STREAM_IN_FLIGHT_PARTS = 2;
+
+    /**
      * bucket权限-只读
      */
     private static final String READ_ONLY =
@@ -847,5 +852,41 @@ public class MinioExecutor extends AbstractOssExecutor<CustomMinioClient> {
         } catch (Exception e) {
             throw new OssException(OssErrorCode.OSS_ERROR, e);
         }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean supportsStreamUpload() {
+        return true;
+    }
+
+    /**
+     * 打开未知大小的流式分片写入句柄；总量不超过一片时退化为单次 PUT。
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param contentType 对象媒体类型
+     * @param partSize 分片大小（字节），介于 5MiB 与 5GiB 之间
+     * @return 由调用方结束或关闭的流式写入句柄
+     */
+    @Override
+    public OssStreamUploader openStreamUpload(
+            String bucketName, String objectName, String contentType, long partSize) {
+        objectNameValidate(objectName);
+        if (partSize < ObjectWriteArgs.MIN_MULTIPART_SIZE || partSize > ObjectWriteArgs.MAX_PART_SIZE) {
+            throw new IllegalArgumentException("partSize must be between 5MiB and 5GiB");
+        }
+        String mediaType =
+                StringUtils.isEmpty(contentType) ? "application/octet-stream" : contentType;
+        return new MinioStreamUploader(
+                this,
+                obtainClient(),
+                bucketName,
+                objectName,
+                mediaType,
+                partSize,
+                DEFAULT_STREAM_IN_FLIGHT_PARTS);
     }
 }
