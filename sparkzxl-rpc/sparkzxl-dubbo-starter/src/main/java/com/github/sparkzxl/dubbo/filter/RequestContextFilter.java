@@ -7,7 +7,6 @@ import org.apache.dubbo.common.constants.CommonConstants;
 import org.apache.dubbo.common.extension.Activate;
 import org.apache.dubbo.rpc.*;
 
-import java.util.Collections;
 import java.util.Map;
 
 /**
@@ -40,7 +39,7 @@ public class RequestContextFilter implements Filter, Filter.Listener {
         } else if (context.isConsumerSide()) {
             client.set(CommonConstants.CONSUMER);
             Map<String, String> payload = RpcContextPropagation.serializeAll();
-            payload.forEach((key, value) -> context.setObjectAttachment(key, value));
+            payload.forEach(context::setObjectAttachment);
         }
         return invoker.invoke(invocation);
     }
