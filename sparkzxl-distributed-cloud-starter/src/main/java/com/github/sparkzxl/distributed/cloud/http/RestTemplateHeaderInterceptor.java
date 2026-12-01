@@ -3,6 +3,7 @@ package com.github.sparkzxl.distributed.cloud.http;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
 import com.github.sparkzxl.core.context.RequestContextHelper;
+import com.github.sparkzxl.core.context.SeataXidSupport;
 import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,8 @@ public class RestTemplateHeaderInterceptor implements ClientHttpRequestIntercept
                 request.getHeaders().add(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
+        // XID 传播唯一实现（与 Feign 共用；门控 feign.seata.enabled）
+        SeataXidSupport.appendXid(request.getHeaders()::add);
         return execution.execute(request, bytes);
     }
 
