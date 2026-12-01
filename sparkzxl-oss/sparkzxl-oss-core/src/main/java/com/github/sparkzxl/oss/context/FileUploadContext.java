@@ -4,19 +4,24 @@ import com.github.sparkzxl.core.context.RequestLocalContextHolder;
 import com.github.sparkzxl.core.util.ArgumentAssert;
 import com.github.sparkzxl.oss.OssTemplate;
 import com.github.sparkzxl.oss.entity.FileUploadInfo;
+import com.github.sparkzxl.oss.entity.OssMetadata;
 import com.github.sparkzxl.oss.entity.OssPushObjectResponse;
 import com.github.sparkzxl.oss.entity.PartData;
 import com.github.sparkzxl.oss.entity.UploadUrlsInfo;
 import com.github.sparkzxl.oss.executor.OssExecutor;
+import com.github.sparkzxl.oss.executor.OssStreamUploader;
 import com.github.sparkzxl.oss.generator.ObjectNameGenerator;
 import com.github.sparkzxl.oss.operation.OssDefaultClientResolver;
 import com.github.sparkzxl.oss.operation.OssOperationContextManager;
 import com.github.sparkzxl.oss.operation.OssOperationContextScope;
 import com.github.sparkzxl.oss.properties.Configuration;
+import com.github.sparkzxl.oss.support.OssErrorCode;
+import com.github.sparkzxl.oss.support.OssException;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -24,8 +29,10 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
+import java.io.IOException;
 import java.io.Serializable;
 import java.net.URL;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -40,6 +47,11 @@ import java.util.List;
  */
 @Slf4j
 public class FileUploadContext {
+
+    /**
+     * 流式上传默认分片大小（8MiB），在途分片数由执行器约束。
+     */
+    private static final long STREAM_UPLOAD_PART_SIZE = 8L * 1024 * 1024;
 
     @Value("${spring.profiles.active}")
     private String environment;
@@ -229,6 +241,73 @@ public class FileUploadContext {
     }
 
     /**
+     * 流式上传
+     *
+     * <p>字节边到达边分片写入对象，不落本地临时文件；对象键按文件名生成，
+     * 喂数回调只负责写入，句柄的完成、中止与关闭由本方法管理。</p>
+     *
+     * @param originalFileName 原始文件名
+     * @param contentType 对象媒体类型
+     * @param feeder 向流式写入句柄写入字节的回调
+     * @return 包含实际对象位置与元信息的上传响应
+     */
+    public OssPushObjectResponse uploadStream(
+            String originalFileName, String contentType, StreamFeeder feeder) {
+        return uploadStream(originalFileName, contentType, STREAM_UPLOAD_PART_SIZE, feeder);
+    }
+
+    /**
+     * 流式上传
+     *
+     * <p>字节边到达边分片写入对象，不落本地临时文件；喂数回调抛出异常时
+     * 已发送分片被中止丢弃。</p>
+     *
+     * @param originalFileName 原始文件名
+     * @param contentType 对象媒体类型
+     * @param partSize 分片大小（字节），不小于 5MiB
+     * @param feeder 向流式写入句柄写入字节的回调
+     * @return 包含实际对象位置与元信息的上传响应
+     */
+    public OssPushObjectResponse uploadStream(
+            String originalFileName, String contentType, long partSize, StreamFeeder feeder) {
+        try (OssOperationContextScope scope = openScopeIfAbsent()) {
+            OssExecutor executor = ossTemplate.obtainExecutor();
+            ArgumentAssert.notEmpty(originalFileName, "文件名不能为空");
+            ArgumentAssert.notNull(feeder, "字节写入回调为空，无法上传");
+            String bucketName = obtainBucketNameInScope(executor);
+            String objectName =
+                    executor.obtainConfigInfo().getObjectPrefix()
+                            + loadObjectNameGenerator(null)
+                                    .generator(
+                                            environment,
+                                            RequestLocalContextHolder.getTenantId(),
+                                            originalFileName);
+            OssMetadata metadata;
+            try (OssStreamUploader uploader =
+                    executor.openStreamUpload(bucketName, objectName, contentType, partSize)) {
+                feeder.write(uploader);
+                metadata = uploader.finish();
+            } catch (IOException e) {
+                throw new OssException(OssErrorCode.PUT_OBJECT_ERROR, e);
+            }
+            OssPushObjectResponse ossPushObjectResponse = new OssPushObjectResponse();
+            ossPushObjectResponse.setBucketName(bucketName);
+            ossPushObjectResponse.setObjectName(objectName);
+            ossPushObjectResponse.setSize(metadata.getSize());
+            ossPushObjectResponse.setContentType(
+                    StringUtils.isEmpty(metadata.getContentType())
+                            ? contentType
+                            : metadata.getContentType());
+            ossPushObjectResponse.setEtag(metadata.getEtag());
+            ossPushObjectResponse.setUploadTime(LocalDateTime.now());
+            ossPushObjectResponse.setFileName(
+                    objectName.substring(objectName.lastIndexOf('/') + 1));
+            ossPushObjectResponse.setUrl(executor.getObjectUrl(bucketName, objectName));
+            return ossPushObjectResponse;
+        }
+    }
+
+    /**
      * 删除文件
      *
      * @param bucketName 桶名称
@@ -372,6 +451,24 @@ public class FileUploadContext {
             OssExecutor executor = ossTemplate.obtainExecutor();
             executor.downloadMultipartFile(bucketName, objectName, fileName, request, response);
         }
+    }
+
+    /**
+     * 向流式写入句柄写入字节的回调；只负责写入，不负责结束或关闭句柄。
+     *
+     * @author zhouxinlei
+     * @since 2026-12-01
+     */
+    @FunctionalInterface
+    public interface StreamFeeder {
+
+        /**
+         * 把字节写入句柄。
+         *
+         * @param uploader 当前操作域内的流式写入句柄
+         * @throws IOException 读取字节源失败
+         */
+        void write(OssStreamUploader uploader) throws IOException;
     }
 
     /**

@@ -217,6 +217,29 @@ public interface OssExecutor {
     }
 
     /**
+     * 打开未知大小的流式分片写入句柄；未实现的供应商抛出 {@link UnsupportedOperationException}。
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param contentType 对象媒体类型
+     * @param partSize 分片大小（字节）
+     * @return 由调用方结束或关闭的流式写入句柄
+     */
+    default OssStreamUploader openStreamUpload(
+            String bucketName, String objectName, String contentType, long partSize) {
+        throw new UnsupportedOperationException("Streaming upload is unsupported by this executor");
+    }
+
+    /**
+     * 当前供应商是否支持流式分片写入。
+     *
+     * @return 支持返回 true；不支持时 {@link #openStreamUpload} 抛出异常
+     */
+    default boolean supportsStreamUpload() {
+        return false;
+    }
+
+    /**
      * 中止分片上传
      *
      * @param bucketName bucket名称
