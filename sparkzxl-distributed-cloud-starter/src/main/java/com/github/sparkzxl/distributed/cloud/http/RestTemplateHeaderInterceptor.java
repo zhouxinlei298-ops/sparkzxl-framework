@@ -34,7 +34,7 @@ public class RestTemplateHeaderInterceptor implements ClientHttpRequestIntercept
                 request.getHeaders().add(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
-        // XID 传播唯一实现（与 Feign 共用；门控 feign.seata.enabled）
+        // XID 传播唯一实现（与 Feign 共用；门控 seata.enabled）
         SeataXidSupport.appendXid(request.getHeaders()::add);
         return execution.execute(request, bytes);
     }
