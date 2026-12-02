@@ -2,15 +2,10 @@ package com.github.sparkzxl.feign.interceptor;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
-import com.github.sparkzxl.core.constant.BaseContextConstants;
-import com.github.sparkzxl.core.context.TraceIdContext;
+import com.github.sparkzxl.core.context.SeataXidSupport;
 import com.github.sparkzxl.spi.context.RpcContextPropagation;
-import com.github.sparkzxl.feign.properties.FeignProperties;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
-import com.github.sparkzxl.core.context.SeataXidSupport;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -18,21 +13,14 @@ import java.util.Map;
 /**
  * description: feign client 拦截器， 实现将 feign 调用方的 请求头封装到 被调用方的请求头
  *
+ * <p>传播头唯一配置源：{@code sparkzxl.context.rpc.headers}（由
+ * {@link RpcContextPropagation#serializeAll()} 统一解析，HTTP/Dubbo 共用）。
+ * legacy {@code feign.interceptor.header-list} 与 {@code feign.seata.enabled} 键已随
+ * FeignProperties 移除，配置后不再被绑定。</p>
+ *
  * @author zhouxinlei
  */
-@Slf4j
 public class FeignHeaderRequestInterceptor implements RequestInterceptor {
-
-    private FeignProperties feignProperties;
-
-    public FeignHeaderRequestInterceptor() {
-    }
-
-    @Autowired
-    public void setFeignProperties(FeignProperties feignProperties) {
-        this.feignProperties = feignProperties;
-        warnDeprecatedHeaderList(feignProperties.getInterceptor().getHeaderList());
-    }
 
     @Override
     public void apply(RequestTemplate template) {
@@ -44,19 +32,6 @@ public class FeignHeaderRequestInterceptor implements RequestInterceptor {
                 template.header(headerName, URLUtil.encode(headerValue, StandardCharsets.UTF_8));
             }
         });
-    }
-
-    private void warnDeprecatedHeaderList(java.util.List<String> headerList) {
-        if (headerList == null) {
-            return;
-        }
-        for (String header : headerList) {
-            if (StrUtil.isNotEmpty(header)
-                    && !com.github.sparkzxl.core.context.RpcContextHeaders.defaults().contains(header.trim())) {
-                log.warn("feign.interceptor.header-list 已废弃且不再生效，请将传播头 {} 迁移至配置项 {}（HTTP/Dubbo 共用）",
-                        header.trim(), com.github.sparkzxl.core.context.RpcContextHeaders.PROPERTY);
-            }
-        }
     }
 
 }
