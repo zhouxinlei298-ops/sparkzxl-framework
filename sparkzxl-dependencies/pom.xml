@@ -34,7 +34,6 @@
         <mybatis.version>3.5.19</mybatis.version>
         <mysql.version>8.0.33</mysql.version>
         <dynamic-datasource.version>4.3.1</dynamic-datasource.version>
-        <druid.version>1.2.8</druid.version>
         <mybatis-plus.version>3.5.12</mybatis-plus.version>
         <druid.version>1.2.25</druid.version>
         <hikaricp.version>7.0.1</hikaricp.version>

@@ -2,11 +2,11 @@ package com.github.sparkzxl.distributed.cloud.http;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
-import com.github.sparkzxl.core.context.RequestContextHelper;
 import com.github.sparkzxl.core.context.SeataXidSupport;
 import com.github.sparkzxl.spi.context.RpcContextPropagation;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
@@ -26,8 +26,8 @@ import java.util.Map;
 public class RestTemplateHeaderInterceptor implements ClientHttpRequestInterceptor {
 
     @Override
-    public ClientHttpResponse intercept(HttpRequest request, byte[] bytes,
-                                        ClientHttpRequestExecution execution) throws IOException {
+    public @NonNull ClientHttpResponse intercept(HttpRequest request, byte[] bytes,
+                                                 ClientHttpRequestExecution execution) throws IOException {
         Map<String, String> payload = RpcContextPropagation.serializeAll();
         payload.forEach((headerName, headerValue) -> {
             if (StrUtil.isNotEmpty(headerValue)) {

@@ -3,6 +3,7 @@ package com.github.sparkzxl.oss.operation;
 import com.github.sparkzxl.oss.entity.OssMetadata;
 import com.github.sparkzxl.oss.entity.PartData;
 import com.github.sparkzxl.oss.executor.OssExecutor;
+import com.github.sparkzxl.oss.executor.OssStreamUploader;
 import com.github.sparkzxl.oss.properties.Configuration;
 
 import java.lang.reflect.InvocationTargetException;
@@ -72,7 +73,8 @@ public final class OssOperationHandle implements AutoCloseable {
                                                     || name.equals("mergeMultipartUpload")
                                                     || name.equals("abortMultipartUpload")
                                                     || name.equals("removeObject")
-                                                    || name.equals("getPresignedObjectUploadUrl");
+                                                    || name.equals("getPresignedObjectUploadUrl")
+                                                    || name.equals("openStreamUpload");
                                     if (write && !this.configuration.isWriteEnabled()) {
                                         throw new IllegalStateException("OSS writes are disabled");
                                     }
@@ -136,6 +138,21 @@ public final class OssOperationHandle implements AutoCloseable {
     public OssExecutor executor() {
         assertOpen();
         return view;
+    }
+
+    /**
+     * 在固定 Bucket 与前缀内打开未知大小的流式分片写入句柄。
+     *
+     * @param object 目标前缀内的对象键
+     * @param contentType 对象媒体类型
+     * @param partSize 分片大小（字节）
+     * @return 须在当前线程结束或关闭的流式写入句柄
+     */
+    public OssStreamUploader openStreamUpload(String object, String contentType, long partSize) {
+        assertOpen();
+        String bucket = context.getBucketName();
+        context.assertObject(bucket, object);
+        return view.openStreamUpload(bucket, object, contentType, partSize);
     }
 
     /**
