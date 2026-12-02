@@ -2,7 +2,6 @@ package com.github.sparkzxl.feign;
 
 import com.github.sparkzxl.feign.interceptor.FeignHeaderRequestInterceptor;
 import com.github.sparkzxl.feign.logger.InfoFeignLoggerFactory;
-import com.github.sparkzxl.feign.properties.FeignProperties;
 import com.github.sparkzxl.feign.support.FeignExceptionHandler;
 import feign.Feign;
 import feign.Logger;
@@ -13,7 +12,6 @@ import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.http.HttpMessageConverters;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.cloud.openfeign.FeignLoggerFactory;
 import org.springframework.cloud.openfeign.support.SpringEncoder;
@@ -31,7 +29,6 @@ import org.springframework.web.client.RestTemplate;
  */
 @Configuration
 @Import(FeignExceptionHandler.class)
-@EnableConfigurationProperties(FeignProperties.class)
 @ConditionalOnClass(Feign.class)
 @AutoConfigureAfter(EnableFeignClients.class)
 public class FeignAutoConfiguration {
