@@ -311,9 +311,10 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             return invocation.proceed();
         } catch (Exception e) {
             success = false;
+            long executeTime = (System.nanoTime() - startNanos) / 1_000_000L;
             // 异步处理SQL异常（只传引用，cause 链格式化在监控线程内完成）
             if (shouldMonitorException(e)) {
-                handleSqlExceptionAsync(invocation, e);
+                handleSqlExceptionAsync(invocation, e, executeTime);
             }
             throw e;
         } finally {
@@ -401,18 +402,18 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     /**
      * 异步处理SQL异常
      */
-    private void handleSqlExceptionAsync(Invocation invocation, Throwable throwable) {
+    private void handleSqlExceptionAsync(Invocation invocation, Throwable throwable, long executeTime) {
         if (!monitorEnabled) {
             return;
         }
 
-        submitMonitorTask(() -> processSqlExceptionNotification(invocation, throwable));
+        submitMonitorTask(() -> processSqlExceptionNotification(invocation, throwable, executeTime));
     }
 
     /**
      * 实际处理SQL异常通知（监控线程内执行）
      */
-    private void processSqlExceptionNotification(Invocation invocation, Throwable throwable) {
+    private void processSqlExceptionNotification(Invocation invocation, Throwable throwable, long executeTime) {
         try {
             MappedStatement mappedStatement = (MappedStatement) invocation.getArgs()[0];
             Object parameter = invocation.getArgs().length > 1 ? invocation.getArgs()[1] : null;
@@ -422,7 +423,7 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             // 解析SQL
             String sql = parseSql(configuration, boundSql);
             // 构建并发送消息
-            SqlMonitorMessage message = buildExceptionMessage(sqlId, sql, throwable);
+            SqlMonitorMessage message = buildExceptionMessage(sqlId, sql, throwable, executeTime);
             deliver(message);
         } catch (Exception ex) {
             log.error("Failed to process SQL exception notification", ex);
@@ -452,7 +453,8 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         message.setSqlId(sqlId);
         message.setSql(sql);
         message.setExecuteTime(executeTime);
-        message.setCheckTime(System.currentTimeMillis());
+        // checkTime 语义为耗时（ms）：慢 SQL 即执行耗时
+        message.setCheckTime(executeTime);
         message.setStackTrace(renderStackTrace(businessFrames));
         return message;
     }
@@ -460,13 +462,14 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     /**
      * 构建异常消息：exceptionMsg 携带完整 cause 链（保留 MyBatis 顶层语义块），stackTrace 取 rootCause 全栈
      */
-    private SqlMonitorMessage buildExceptionMessage(String sqlId, String sql, Throwable throwable) {
+    private SqlMonitorMessage buildExceptionMessage(String sqlId, String sql, Throwable throwable, long executeTime) {
         SqlMonitorMessage message = new SqlMonitorMessage();
         message.setType(Type.SQL_EXCEPTION);
         message.setSqlId(sqlId);
         message.setSql(sql);
         message.setExceptionMsg(formatExceptionChain(throwable));
-        message.setCheckTime(System.currentTimeMillis());
+        // checkTime 语义为耗时（ms）：异常 SQL 即失败耗时
+        message.setCheckTime(executeTime);
         message.setStackTrace(getRelevantStackTrace(ExceptionUtil.getRootCause(throwable)));
         return message;
     }
