@@ -1,6 +1,8 @@
 package com.github.sparkzxl.mybatis.plugins;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.mapping.SqlCommandType;
@@ -133,6 +135,43 @@ class SlowSqlMonitorInterceptorTest {
         assertTrue(msg.getSql().contains("[REDACTED]"), "sensitive param must be redacted: " + msg.getSql());
         assertTrue(msg.getSql().contains("'zhangsan'"), "normal param must be inlined: " + msg.getSql());
         assertFalse(msg.getSql().contains("13812345678"), "sensitive value must not appear: " + msg.getSql());
+    }
+
+    /**
+     * MP wrapper 场景：参数对象为 ParamMap{ew=QueryWrapper}，BoundSql 的 propertyName 为
+     * "ew.paramNameValuePairs.MPGENVALx" 合成名（不含真实字段名）——
+     * 1) 嵌套取值必须成功（值内联进告警 SQL）
+     * 2) 脱敏兜底：合成名不携带字段信息，敏感值（手机号）须由 PII 模式识别兜底
+     */
+    @Test
+    void mpWrapperNestedParameterInlinedAndPiiRedacted() throws Throwable {
+        RecordingNoticeService notice = new RecordingNoticeService();
+        SlowSqlMonitorInterceptor interceptor = interceptor(5000, defaultPool(), notice);
+
+        QueryWrapper<Map<String, Object>> wrapper = new QueryWrapper<>();
+        wrapper.eq("mobile", "13812345678").eq("user_name", "zhangsan");
+        // 触发 MP 3.5.x 参数格式化（真实执行时由 MyBatis 生成 SQL 片段完成，此处显式触发与之一致）
+        wrapper.getSqlSegment();
+        Map<String, Object> genvals = wrapper.getParamNameValuePairs();
+
+        Map<String, Object> paramMap = new HashMap<>();
+        paramMap.put("ew", wrapper);
+        // MP 真实形态：BoundSql 的 propertyName 为 ew.paramNameValuePairs.MPGENVALx（合成名，不含字段名）
+        String[] wrapperProps = genvals.keySet().stream()
+                .map(k -> "ew.paramNameValuePairs." + k)
+                .toArray(String[]::new);
+        MappedStatement statement = ms("SELECT * FROM t_user WHERE mobile = ? AND user_name = ?", wrapperProps);
+
+        Invocation inv = queryInvocation(statement, paramMap, 0, new RuntimeException("boom"));
+        assertThrows(RuntimeException.class, () -> interceptor.intercept(inv));
+
+        SqlMonitorMessage msg = awaitOne(notice.received, 3000);
+        // 嵌套取值成功：两个值都被内联（非 NULL 占位）
+        assertFalse(msg.getSql().contains("NULL"), "nested MPGENVAL values must be resolved: " + msg.getSql());
+        assertTrue(msg.getSql().contains("'zhangsan'"), "normal wrapper value must be inlined: " + msg.getSql());
+        // PII 兜底：合成名不携带字段名，手机号须由模式识别脱敏
+        assertFalse(msg.getSql().contains("13812345678"), "PII in wrapper must be redacted: " + msg.getSql());
+        assertTrue(msg.getSql().contains("[REDACTED]"), msg.getSql());
     }
 
     @Test

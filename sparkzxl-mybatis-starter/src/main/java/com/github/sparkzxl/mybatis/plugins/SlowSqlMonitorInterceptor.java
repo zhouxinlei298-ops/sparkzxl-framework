@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 /**
  * description: 拦截执行时间过长的sql语句并发送钉钉消息
@@ -93,6 +94,15 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     private static final String[] SENSITIVE_FIELD_KEYWORDS = {
             "password", "passwd", "secret", "token", "credential",
             "idcard", "id_card", "mobile", "phone", "bankcard", "bank_card"
+    };
+
+    /**
+     * PII 值模式兜底：MP wrapper 的合成参数名（MPGENVALx）不携带字段名，字段名判定失效，
+     * 按值形态识别高确定性 PII（全匹配避免误杀普通业务串；覆盖手机号、身份证）
+     */
+    private static final Pattern[] PII_VALUE_PATTERNS = {
+            Pattern.compile("^1[3-9]\\d{9}$"),
+            Pattern.compile("^\\d{17}[\\dXx]$")
     };
 
     // ==================== 配置属性 ====================
@@ -212,8 +222,12 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             return "NULL";
         }
         if (obj instanceof String) {
+            String raw = (String) obj;
+            if (looksLikePii(raw)) {
+                return "[REDACTED]";
+            }
             // 对字符串中的单引号进行转义，防止SQL注入风险（仅用于日志显示）
-            return "'" + escapeSqlString((String) obj) + "'";
+            return "'" + escapeSqlString(raw) + "'";
         }
         if (obj instanceof Date) {
             DateFormat formatter = DateFormat.getDateTimeInstance(
@@ -291,6 +305,21 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         String lowerName = propertyName.toLowerCase();
         for (String keyword : SENSITIVE_FIELD_KEYWORDS) {
             if (lowerName.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 值形态 PII 识别（合成参数名场景的字段名判定兜底）
+     */
+    private static boolean looksLikePii(String value) {
+        if (StringUtils.isBlank(value) || value.length() > 19) {
+            return false;
+        }
+        for (Pattern pattern : PII_VALUE_PATTERNS) {
+            if (pattern.matcher(value).matches()) {
                 return true;
             }
         }
