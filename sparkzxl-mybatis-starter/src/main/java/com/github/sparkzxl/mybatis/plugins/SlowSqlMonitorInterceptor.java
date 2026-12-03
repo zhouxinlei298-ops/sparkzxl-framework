@@ -1,11 +1,6 @@
 package com.github.sparkzxl.mybatis.plugins;
 
 import cn.hutool.core.exceptions.ExceptionUtil;
-import com.github.sparkzxl.core.constant.enums.EnvironmentEnum;
-import com.github.sparkzxl.core.thread.ThreadPoolExecutorFactory;
-import com.github.sparkzxl.mybatis.send.SendNoticeService;
-import com.github.sparkzxl.mybatis.send.SqlMonitorMessage;
-import com.google.common.base.Stopwatch;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
@@ -20,21 +15,31 @@ import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
 import org.apache.ibatis.type.TypeHandlerRegistry;
+import com.github.sparkzxl.core.constant.enums.EnvironmentEnum;
+import com.github.sparkzxl.core.thread.ThreadPoolExecutorFactory;
+import com.github.sparkzxl.mybatis.send.SendNoticeService;
+import com.github.sparkzxl.mybatis.send.SqlMonitorMessage;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
-import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
 import java.text.DateFormat;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 /**
  * description: 拦截执行时间过长的sql语句并发送钉钉消息
+ * <p>
+ * 主链路安全性约定：常态 SQL 仅做 nanoTime 计时（零对象分配）；
+ * 业务栈采样、SQL 参数解析、消息构建与推送全部仅在慢 SQL / SQL 异常场景触发，
+ * 且除毫秒级以内的栈采样外均在监控线程池内执行，不阻塞业务执行链路。
  *
  * @author zhouxinlei
  * @since 2025-11-21 14:14:47
@@ -45,7 +50,6 @@ import java.util.concurrent.TimeUnit;
                 RowBounds.class, ResultHandler.class})
 })
 @Slf4j
-@Component
 public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
 
     // ==================== 常量定义 ====================
@@ -62,7 +66,12 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     /**
      * 堆栈跟踪最大行数
      */
-    private static final int MAX_STACK_TRACE_LINES = 10;
+    private static final int MAX_STACK_TRACE_LINES = 15;
+
+    /**
+     * 异常链最大遍历深度，防御自引用 cause
+     */
+    private static final int MAX_CAUSE_CHAIN_DEPTH = 20;
 
     /**
      * 需要过滤的框架包前缀
@@ -72,10 +81,28 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             "com.baomidou.mybatisplus",
             "com.mysql.cj.jdbc",
             "com.alibaba.druid",
+            "net.sf.jsqlparser",
             "org.springframework",
             "java.lang.reflect",
             "sun.reflect",
             "com.sun.proxy"
+    };
+
+    /**
+     * 敏感字段名关键字：按 propertyName 判定，命中即脱敏（覆盖 String 在内的所有参数类型）
+     */
+    private static final String[] SENSITIVE_FIELD_KEYWORDS = {
+            "password", "passwd", "secret", "token", "credential",
+            "idcard", "id_card", "mobile", "phone", "bankcard", "bank_card"
+    };
+
+    /**
+     * PII 值模式兜底：MP wrapper 的合成参数名（MPGENVALx）不携带字段名，字段名判定失效，
+     * 按值形态识别高确定性 PII（全匹配避免误杀普通业务串；覆盖手机号、身份证）
+     */
+    private static final Pattern[] PII_VALUE_PATTERNS = {
+            Pattern.compile("^1[3-9]\\d{9}$"),
+            Pattern.compile("^\\d{17}[\\dXx]$")
     };
 
     // ==================== 配置属性 ====================
@@ -97,6 +124,11 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     private ExecutorService executorService;
 
     private String activeProfile;
+
+    /**
+     * 因线程池饱和/停机窗口被丢弃的监控通知计数（拒绝策略内累加，投递成功时补报并清零）
+     */
+    private final AtomicLong discardedCount = new AtomicLong();
 
     /**
      * 构造函数
@@ -128,10 +160,12 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
                 200,
                 "slow-sql-monitor-pool",
                 (r, executor) -> {
-                    log.warn("Slow SQL monitor thread pool is saturated. Task rejected. " +
-                                    "Pool size: {}, Active threads: {}, Queue size: {}",
-                            executor.getPoolSize(), executor.getActiveCount(), executor.getQueue().size());
-                    // 不执行拒绝策略，防止影响主业务流程
+                    discardedCount.incrementAndGet();
+                    log.warn("Slow SQL monitor thread pool is saturated. Task discarded. " +
+                                    "Pool size: {}, Active threads: {}, Queue size: {}, total discarded: {}",
+                            executor.getPoolSize(), executor.getActiveCount(), executor.getQueue().size(),
+                            discardedCount.get());
+                    // 丢弃以保护主业务流程；丢弃量由下一次投递成功时补报
                 });
     }
 
@@ -143,7 +177,7 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         this.activeProfile = StringUtils.defaultIfEmpty(
                 applicationContext.getEnvironment().getProperty("spring.profiles.active"), "dev");
         sendNoticeService = applicationContext.getBean(SendNoticeService.class);
-        // 优先使用配置的阈值，如果没有配置，则根据环境设置默认值
+        // 优先使用配置的阈值，如果没有配置，则根据环境设置默认值（复合 profile 如 "prod,x" 按段匹配）
         if (configuredSlowSqlThreshold != null && configuredSlowSqlThreshold > 0) {
             this.slowSqlThreshold = configuredSlowSqlThreshold;
         } else if (isProductionEnvironment()) {
@@ -157,26 +191,43 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     }
 
     /**
-     * 判断是否为生产环境
+     * 判断是否为生产环境（spring.profiles.active 支持 "prod,x" 复合值，按段匹配）
      */
     private boolean isProductionEnvironment() {
-        return StringUtils.equalsIgnoreCase(activeProfile, EnvironmentEnum.PRE.name()) ||
-                StringUtils.equalsIgnoreCase(activeProfile, EnvironmentEnum.PROD.name());
+        if (StringUtils.isBlank(activeProfile)) {
+            return false;
+        }
+        for (String profile : activeProfile.split(",")) {
+            String p = profile.trim();
+            if (StringUtils.equalsIgnoreCase(p, EnvironmentEnum.PRE.name())
+                    || StringUtils.equalsIgnoreCase(p, EnvironmentEnum.PROD.name())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * 将对象转换为SQL中的参数字符串
      *
-     * @param obj 对象
+     * @param propertyName 参数字段名，用于敏感字段判定
+     * @param obj          参数值
      * @return SQL参数字符串
      */
-    private static String getParameterValue(Object obj) {
+    private static String getParameterValue(String propertyName, Object obj) {
+        if (isSensitivePropertyName(propertyName)) {
+            return "[REDACTED]";
+        }
         if (obj == null) {
             return "NULL";
         }
         if (obj instanceof String) {
+            String raw = (String) obj;
+            if (looksLikePii(raw)) {
+                return "[REDACTED]";
+            }
             // 对字符串中的单引号进行转义，防止SQL注入风险（仅用于日志显示）
-            return "'" + escapeSqlString((String) obj) + "'";
+            return "'" + escapeSqlString(raw) + "'";
         }
         if (obj instanceof Date) {
             DateFormat formatter = DateFormat.getDateTimeInstance(
@@ -184,7 +235,7 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             return "'" + formatter.format(obj) + "'";
         }
         if (obj instanceof Calendar) {
-            return getParameterValue(((Calendar) obj).getTime());
+            return getParameterValue(propertyName, ((Calendar) obj).getTime());
         }
         if (obj instanceof Enum) {
             // 枚举类型使用其名称
@@ -219,7 +270,7 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         }
 
         String str = obj.toString();
-        // 敏感字段检查和脱敏
+        // 值级敏感词兜底检查
         if (isSensitiveField(str)) {
             return "[REDACTED]";
         }
@@ -229,7 +280,7 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     }
 
     /**
-     * 检查是否为敏感字段
+     * 值级敏感词兜底检查（主判定在 {@link #isSensitivePropertyName}，按字段名判定）
      */
     private static boolean isSensitiveField(String value) {
         if (StringUtils.isBlank(value)) {
@@ -244,66 +295,121 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
                 lowerValue.contains("key");
     }
 
+    /**
+     * 按字段名判定敏感参数：覆盖 String 在内的所有参数类型
+     */
+    private static boolean isSensitivePropertyName(String propertyName) {
+        if (StringUtils.isBlank(propertyName)) {
+            return false;
+        }
+        String lowerName = propertyName.toLowerCase();
+        for (String keyword : SENSITIVE_FIELD_KEYWORDS) {
+            if (lowerName.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 值形态 PII 识别（合成参数名场景的字段名判定兜底）
+     */
+    private static boolean looksLikePii(String value) {
+        if (StringUtils.isBlank(value) || value.length() > 19) {
+            return false;
+        }
+        for (Pattern pattern : PII_VALUE_PATTERNS) {
+            if (pattern.matcher(value).matches()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
-        // 如果监控被禁用，直接执行并返回
+        // 如果监控被禁用，直接执行并返回（常态路径零开销）
         if (!monitorEnabled) {
             return invocation.proceed();
         }
 
-        Stopwatch dbStopwatch = Stopwatch.createStarted();
+        long startNanos = System.nanoTime();
         boolean success = true;
         try {
             // 执行原始方法
             return invocation.proceed();
         } catch (Exception e) {
             success = false;
-            // 异步处理SQL异常
+            long executeTime = (System.nanoTime() - startNanos) / 1_000_000L;
+            // 异步处理SQL异常（只传引用，cause 链格式化在监控线程内完成）
             if (shouldMonitorException(e)) {
-                Throwable rootCause = ExceptionUtil.getRootCause(e);
-                handleSqlExceptionAsync(invocation, rootCause);
+                handleSqlExceptionAsync(invocation, e, executeTime);
             }
             throw e;
         } finally {
             // 无论成功失败，都记录执行时间
-            long executeTime = dbStopwatch.elapsed(TimeUnit.MILLISECONDS);
+            long executeTime = (System.nanoTime() - startNanos) / 1_000_000L;
             if (success && executeTime >= slowSqlThreshold) {
-                // 异步处理慢SQL
-                handleSlowSqlAsync(invocation, executeTime);
+                // 慢SQL：proceed 已返回，内部执行帧已弹栈，业务调用帧仍在当前线程栈上——同步采样（微秒级）
+                handleSlowSqlAsync(invocation, executeTime, captureBusinessFrames());
             }
         }
     }
 
     /**
-     * 判断是否应该监控该异常
+     * 在当前线程（业务调用链上）采样业务栈帧。仅慢 SQL 场景调用，常态路径零开销。
+     */
+    private StackTraceElement[] captureBusinessFrames() {
+        return Arrays.stream(Thread.currentThread().getStackTrace())
+                .filter(this::isRelevantStackElement)
+                .limit(MAX_STACK_TRACE_LINES)
+                .toArray(StackTraceElement[]::new);
+    }
+
+    /**
+     * 判断是否应该监控该异常：仅排除线程中断类；超时类异常（连接/读超时）必须告警
      */
     private boolean shouldMonitorException(Exception e) {
-        // 可以在这里添加需要忽略的异常类型
-        String exceptionClassName = e.getClass().getName();
-        return !exceptionClassName.contains("TimeoutException") &&
-                !exceptionClassName.contains("InterruptedException");
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof InterruptedException) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 统一提交监控任务：拒绝策略已计数；此 catch 防御 executor 被替换为抛出型策略后异常外泄主链路
+     */
+    private void submitMonitorTask(Runnable task) {
+        try {
+            CompletableFuture.runAsync(task, executorService)
+                    .exceptionally(ex -> {
+                        log.error("Slow SQL notification task failed", ex);
+                        return null;
+                    });
+        } catch (RejectedExecutionException e) {
+            // 防御路径：当前拒绝策略为静默丢弃不会走到这里
+            discardedCount.incrementAndGet();
+        }
     }
 
     /**
      * 异步处理慢SQL
      */
-    private void handleSlowSqlAsync(Invocation invocation, long executeTime) {
+    private void handleSlowSqlAsync(Invocation invocation, long executeTime, StackTraceElement[] businessFrames) {
         if (!monitorEnabled) {
             return;
         }
 
-        // 使用Future限制执行时间，避免通知服务异常影响主流程
-        CompletableFuture.runAsync(() -> processSlowSqlNotification(invocation, executeTime), executorService)
-                .exceptionally(ex -> {
-                    log.error("Slow SQL notification processing timed out or failed", ex);
-                    return null;
-                });
+        submitMonitorTask(() -> processSlowSqlNotification(invocation, executeTime, businessFrames));
     }
 
     /**
-     * 实际处理慢SQL通知
+     * 实际处理慢SQL通知（监控线程内执行）
      */
-    private void processSlowSqlNotification(Invocation invocation, long executeTime) {
+    private void processSlowSqlNotification(Invocation invocation, long executeTime,
+                                            StackTraceElement[] businessFrames) {
         try {
             MappedStatement mappedStatement = (MappedStatement) invocation.getArgs()[0];
             Object parameter = invocation.getArgs().length > 1 ? invocation.getArgs()[1] : null;
@@ -315,8 +421,8 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             // 解析SQL
             String sql = parseSql(configuration, boundSql);
             // 构建并发送消息
-            SqlMonitorMessage message = buildSlowSqlMessage(sqlId, sql, executeTime);
-            sendNoticeService.send(message);
+            SqlMonitorMessage message = buildSlowSqlMessage(sqlId, sql, executeTime, businessFrames);
+            deliver(message);
         } catch (Exception e) {
             log.error("Failed to process slow SQL notification", e);
         }
@@ -325,22 +431,18 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     /**
      * 异步处理SQL异常
      */
-    private void handleSqlExceptionAsync(Invocation invocation, Throwable throwable) {
+    private void handleSqlExceptionAsync(Invocation invocation, Throwable throwable, long executeTime) {
         if (!monitorEnabled) {
             return;
         }
 
-        CompletableFuture.runAsync(() -> processSqlExceptionNotification(invocation, throwable), executorService)
-                .exceptionally(ex -> {
-                    log.error("SQL exception notification processing timed out or failed", ex);
-                    return null;
-                });
+        submitMonitorTask(() -> processSqlExceptionNotification(invocation, throwable, executeTime));
     }
 
     /**
-     * 实际处理SQL异常通知
+     * 实际处理SQL异常通知（监控线程内执行）
      */
-    private void processSqlExceptionNotification(Invocation invocation, Throwable throwable) {
+    private void processSqlExceptionNotification(Invocation invocation, Throwable throwable, long executeTime) {
         try {
             MappedStatement mappedStatement = (MappedStatement) invocation.getArgs()[0];
             Object parameter = invocation.getArgs().length > 1 ? invocation.getArgs()[1] : null;
@@ -350,38 +452,79 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             // 解析SQL
             String sql = parseSql(configuration, boundSql);
             // 构建并发送消息
-            SqlMonitorMessage message = buildExceptionMessage(sqlId, sql, throwable);
-            sendNoticeService.send(message);
+            SqlMonitorMessage message = buildExceptionMessage(sqlId, sql, throwable, executeTime);
+            deliver(message);
         } catch (Exception ex) {
             log.error("Failed to process SQL exception notification", ex);
         }
     }
 
     /**
-     * 构建慢SQL消息
+     * 投递消息；投递成功时补报此前因饱和/停机被丢弃的通知量
      */
-    private SqlMonitorMessage buildSlowSqlMessage(String sqlId, String sql, long executeTime) {
+    private void deliver(SqlMonitorMessage message) {
+        sendNoticeService.send(message);
+        long dropped = discardedCount.getAndSet(0);
+        if (dropped > 0) {
+            log.warn("Previously dropped {} slow-sql/exception notifications (pool saturation or shutdown)", dropped);
+        }
+    }
+
+    /**
+     * 构建慢SQL消息
+     *
+     * @param businessFrames 业务调用帧（主线程同步采样，非 null）
+     */
+    private SqlMonitorMessage buildSlowSqlMessage(String sqlId, String sql, long executeTime,
+                                                  StackTraceElement[] businessFrames) {
         SqlMonitorMessage message = new SqlMonitorMessage();
         message.setType(Type.SLOW_SQL);
         message.setSqlId(sqlId);
         message.setSql(sql);
         message.setExecuteTime(executeTime);
-        message.setStackTrace(getRelevantStackTrace(null));
+        // checkTime 语义为耗时（ms）：慢 SQL 即执行耗时
+        message.setCheckTime(executeTime);
+        message.setStackTrace(renderStackTrace(businessFrames));
         return message;
     }
 
     /**
-     * 构建异常消息
+     * 构建异常消息：exceptionMsg 携带完整 cause 链（保留 MyBatis 顶层语义块），stackTrace 取 rootCause 全栈
      */
-    private SqlMonitorMessage buildExceptionMessage(String sqlId, String sql, Throwable throwable) {
+    private SqlMonitorMessage buildExceptionMessage(String sqlId, String sql, Throwable throwable, long executeTime) {
         SqlMonitorMessage message = new SqlMonitorMessage();
         message.setType(Type.SQL_EXCEPTION);
         message.setSqlId(sqlId);
         message.setSql(sql);
-        String exceptionMsg = ExceptionUtil.getMessage(throwable);
-        message.setExceptionMsg(StringUtils.defaultString(exceptionMsg, "Unknown SQL exception"));
-        message.setStackTrace(getRelevantStackTrace(throwable));
+        message.setExceptionMsg(formatExceptionChain(throwable));
+        // checkTime 语义为耗时（ms）：异常 SQL 即失败耗时
+        message.setCheckTime(executeTime);
+        message.setStackTrace(getRelevantStackTrace(ExceptionUtil.getRootCause(throwable)));
         return message;
+    }
+
+    /**
+     * 格式化完整异常链：顶层异常语义 + 逐层 Caused by（顶层往往是 MyBatis 包装异常，含 SQL 定位上下文）
+     */
+    private String formatExceptionChain(Throwable throwable) {
+        if (throwable == null) {
+            return "Unknown SQL exception";
+        }
+        StringBuilder sb = new StringBuilder(256);
+        Throwable current = throwable;
+        int depth = 0;
+        while (current != null && depth < MAX_CAUSE_CHAIN_DEPTH) {
+            if (depth > 0) {
+                sb.append("Caused by: ");
+            }
+            sb.append(current.getClass().getName())
+                    .append(": ")
+                    .append(StringUtils.defaultIfEmpty(current.getMessage(), "<no message>"))
+                    .append('\n');
+            current = current.getCause();
+            depth++;
+        }
+        return sb.toString().trim();
     }
 
     /**
@@ -389,11 +532,12 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
      *
      * @param configuration mybatis配置信息
      * @param boundSql      mybatis存放sql信息的对象
-     * @return 实际执行的sql语句
+     * @return 实际执行的sql语句（解析失败时降级为压缩空白后的原始 SQL）
      */
     private String parseSql(Configuration configuration, BoundSql boundSql) {
+        // 空白压缩在 try 外执行（不易抛出），保证降级时原始 SQL 可用
+        String sql = boundSql.getSql().replaceAll("[\\s]+", " ").trim();
         try {
-            String sql = boundSql.getSql().replaceAll("[\\s]+", " ").trim();
             Object parameterObject = boundSql.getParameterObject();
             List<ParameterMapping> parameterMappings = boundSql.getParameterMappings();
 
@@ -407,13 +551,13 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
             // 替换占位符
             return replacePlaceholders(sql, parameterValues);
         } catch (Exception e) {
-            log.error("Error parsing SQL", e);
-            return "Error parsing SQL: " + e.getMessage();
+            log.error("Error parsing SQL parameters, fallback to raw sql", e);
+            return sql;
         }
     }
 
     /**
-     * 提取参数值
+     * 提取参数值（携带字段名供脱敏判定）
      */
     private List<String> extractParameterValues(Configuration configuration,
                                                 BoundSql boundSql,
@@ -423,13 +567,14 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         TypeHandlerRegistry typeHandlerRegistry = configuration.getTypeHandlerRegistry();
 
         if (typeHandlerRegistry.hasTypeHandler(parameterObject.getClass())) {
-            parameterValues.add(getParameterValue(parameterObject));
+            // 单参数场景字段名不可得，不参与字段名脱敏
+            parameterValues.add(getParameterValue(null, parameterObject));
         } else {
             MetaObject metaObject = configuration.newMetaObject(parameterObject);
             for (ParameterMapping pm : parameterMappings) {
                 String propertyName = pm.getProperty();
                 Object value = extractParameterValue(metaObject, boundSql, propertyName);
-                parameterValues.add(getParameterValue(value));
+                parameterValues.add(getParameterValue(propertyName, value));
             }
         }
         return parameterValues;
@@ -488,7 +633,21 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
     }
 
     /**
-     * 获取相关的堆栈信息，过滤掉框架调用
+     * 渲染业务帧列表为堆栈文本（慢SQL场景）
+     */
+    private String renderStackTrace(StackTraceElement[] frames) {
+        if (ArrayUtils.isEmpty(frames)) {
+            return "No business stack frames captured";
+        }
+        StringBuilder sb = new StringBuilder("Business Stack Trace:\n");
+        for (StackTraceElement element : frames) {
+            sb.append("\tat ").append(element).append('\n');
+        }
+        return sb.toString().trim();
+    }
+
+    /**
+     * 获取相关的堆栈信息：从栈顶开始按前缀过滤业务帧；过滤后为空则回退原始栈（保留抛出点上下文）
      */
     private String getRelevantStackTrace(Throwable throwable) {
         if (throwable == null) {
@@ -500,28 +659,32 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         }
 
         List<StackTraceElement> relevantElements = new ArrayList<>(MAX_STACK_TRACE_LINES);
-        // 从索引3开始，跳过getStackTrace()、当前方法和调用方法
-        for (int i = 3; i < elements.length && relevantElements.size() < MAX_STACK_TRACE_LINES; i++) {
-            StackTraceElement element = elements[i];
+        for (StackTraceElement element : elements) {
             if (isRelevantStackElement(element)) {
                 relevantElements.add(element);
+                if (relevantElements.size() >= MAX_STACK_TRACE_LINES) {
+                    break;
+                }
             }
         }
 
-        if (relevantElements.isEmpty()) {
-            return "No relevant stack trace found";
-        }
-
         StringBuilder sb = new StringBuilder("Relevant Stack Trace:\n");
-        for (StackTraceElement element : relevantElements) {
-            sb.append("\tat ").append(element).append("\n");
+        if (relevantElements.isEmpty()) {
+            // 全部为框架帧时回退原始栈，保留抛出点上下文
+            sb.append("(no business frame after filtering, fallback to raw frames)\n");
+            int limit = Math.min(elements.length, MAX_STACK_TRACE_LINES);
+            for (int i = 0; i < limit; i++) {
+                sb.append("\tat ").append(elements[i]).append('\n');
+            }
+        } else {
+            for (StackTraceElement element : relevantElements) {
+                sb.append("\tat ").append(element).append('\n');
+            }
+            if (relevantElements.size() >= MAX_STACK_TRACE_LINES && elements.length > relevantElements.size()) {
+                sb.append("\t... (more stack frames omitted)\n");
+            }
         }
-
-        if (relevantElements.size() == MAX_STACK_TRACE_LINES && elements.length > 3 + relevantElements.size()) {
-            sb.append("\t... (more stack frames omitted)\n");
-        }
-
-        return sb.toString();
+        return sb.toString().trim();
     }
 
     /**
@@ -536,7 +699,7 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
                 return false;
             }
         }
-        // 过滤当前方法
+        // 过滤当前类（含内部采样链）
         return !className.equals(SlowSqlMonitorInterceptor.class.getName());
     }
 
@@ -548,6 +711,10 @@ public class SlowSqlMonitorInterceptor implements Interceptor, DisposableBean {
         return target;
     }
 
+    /**
+     * Spring 装配路径不会调用此方法（Configuration#addInterceptor 不走 properties），保留仅为 MyBatis 插件契约兼容
+     */
+    @Deprecated
     @Override
     public void setProperties(Properties properties) {
         // 保留扩展性，可以根据需要添加配置
