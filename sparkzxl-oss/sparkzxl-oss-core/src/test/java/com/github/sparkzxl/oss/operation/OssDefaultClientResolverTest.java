@@ -49,7 +49,52 @@ public class OssDefaultClientResolverTest {
     }
 
     @Test
-    public void resolvesFirstYamlClientWhenMultiple() {
+    public void resolvesSingleYamlClientForAnyTenant() {
+        RequestLocalContextHolder.setTenantId("tenant-x");
+        try {
+            OssProperties properties = yamlProperties(config("shared-client"));
+            assertEquals("shared-client", new OssDefaultClientResolver(properties).requireClientId());
+        } finally {
+            RequestLocalContextHolder.remove();
+        }
+    }
+
+    @Test
+    public void prefersTenantMatchedClientWhenMultiple() {
+        RequestLocalContextHolder.setTenantId("client-b");
+        try {
+            OssProperties properties = yamlProperties(config("client-a"), config("client-b"));
+            assertEquals("client-b", new OssDefaultClientResolver(properties).requireClientId());
+        } finally {
+            RequestLocalContextHolder.remove();
+        }
+    }
+
+    @Test
+    public void tenantMatchWinsOverExplicitDefault() {
+        RequestLocalContextHolder.setTenantId("client-b");
+        try {
+            OssProperties properties = yamlProperties(config("client-a"), config("client-b"));
+            properties.setDefaultClientId("explicit-client");
+            assertEquals("client-b", new OssDefaultClientResolver(properties).requireClientId());
+        } finally {
+            RequestLocalContextHolder.remove();
+        }
+    }
+
+    @Test
+    public void fallsBackToFirstYamlClientWhenTenantDoesNotMatch() {
+        RequestLocalContextHolder.setTenantId("tenant-x");
+        try {
+            OssProperties properties = yamlProperties(config("client-a"), config("client-b"));
+            assertEquals("client-a", new OssDefaultClientResolver(properties).requireClientId());
+        } finally {
+            RequestLocalContextHolder.remove();
+        }
+    }
+
+    @Test
+    public void resolvesFirstYamlClientWhenMultipleWithoutTenant() {
         OssProperties properties = yamlProperties(config("client-a"), config("client-b"));
         assertEquals("client-a", new OssDefaultClientResolver(properties).requireClientId());
     }
