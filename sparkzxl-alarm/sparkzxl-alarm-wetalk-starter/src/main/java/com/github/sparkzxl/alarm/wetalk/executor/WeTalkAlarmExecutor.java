@@ -1,9 +1,7 @@
 package com.github.sparkzxl.alarm.wetalk.executor;
 
 import cn.hutool.http.ContentType;
-import cn.hutool.http.HttpException;
 import cn.hutool.http.HttpRequest;
-import cn.hutool.json.JSONUtil;
 import com.github.sparkzxl.alarm.entity.AlarmResponse;
 import com.github.sparkzxl.alarm.entity.MsgType;
 import com.github.sparkzxl.alarm.enums.AlarmChannel;
@@ -11,6 +9,8 @@ import com.github.sparkzxl.alarm.exception.AlarmException;
 import com.github.sparkzxl.alarm.exception.AsyncCallException;
 import com.github.sparkzxl.alarm.executor.AbstractAlarmExecutor;
 import com.github.sparkzxl.alarm.properties.AlarmProperties;
+import com.github.sparkzxl.alarm.util.AlarmUtils;
+import com.github.sparkzxl.core.json.JsonUtils;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
 
@@ -30,31 +30,39 @@ public class WeTalkAlarmExecutor extends AbstractAlarmExecutor {
     @Override
     protected <T extends MsgType> AlarmResponse sendAlarm(String alarmId, AlarmProperties.AlarmConfig alarmConfig, T message) {
         try {
-            StringBuilder webhook = new StringBuilder();
-            webhook.append(alarmConfig.getRobotUrl()).append(alarmConfig.getTokenId());
-            String jsonStr = JSONUtil.toJsonStr(message);
-            if (alarmConfig.isAsync()) {
-                CompletableFuture<AlarmResponse> alarmResponseCompletableFuture = CompletableFuture.supplyAsync(() -> {
-                    try {
-                        String body = HttpRequest.post(webhook.toString()).contentType(ContentType.JSON.getValue()).body(jsonStr).execute()
-                                .body();
-                        alarmAsyncCallback.execute(alarmId, body);
-                    } catch (HttpException e) {
-                        exceptionCallback(alarmId, message, new AsyncCallException(e));
-                    }
-                    return AlarmResponse.success(alarmId, alarmId);
-                }, alarmThreadPoolExecutor);
-                return alarmResponseCompletableFuture.get();
-            }
-            String body = HttpRequest.post(webhook.toString()).contentType(ContentType.JSON.getValue()).body(jsonStr).execute().body();
+            String webhook = alarmConfig.getRobotUrl() + alarmConfig.getTokenId();
+            String json = JsonUtils.getJson().toJson(message);
             if (log.isDebugEnabled()) {
-                log.debug("weTalk send message call [{}], param:{}, resp:{}", webhook, jsonStr, body);
+                log.debug("wetalk webhook=***/{}, length={}", AlarmUtils.maskTokenId(alarmConfig.getTokenId()), json.length());
             }
-            return AlarmResponse.success(alarmId, body);
+            if (alarmConfig.isAsync()) {
+                CompletableFuture.runAsync(() -> doSend(webhook, json, alarmId, message), alarmThreadPoolExecutor);
+                return AlarmResponse.success(alarmId, alarmId);
+            }
+            return AlarmResponse.success(alarmId, post(webhook, json));
         } catch (Exception e) {
             exceptionCallback(alarmId, message, new AlarmException(e));
             return AlarmResponse.failed(alarmId, e.getMessage());
         }
+    }
+
+    private <T extends MsgType> void doSend(String webhook, String json, String alarmId, T message) {
+        try {
+            String body = post(webhook, json);
+            alarmAsyncCallback.execute(alarmId, body);
+        } catch (Exception e) {
+            exceptionCallback(alarmId, message, new AsyncCallException(e));
+        }
+    }
+
+    private String post(String webhook, String json) {
+        return HttpRequest.post(webhook)
+                .setConnectionTimeout(alarmProperties.getHttpConnectTimeoutMs())
+                .setReadTimeout(alarmProperties.getHttpReadTimeoutMs())
+                .contentType(ContentType.JSON.getValue())
+                .body(json)
+                .execute()
+                .body();
     }
 
     @Override

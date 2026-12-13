@@ -269,6 +269,66 @@ public interface OssExecutor {
             String bucketName, String objectName, String contentType);
 
     /**
+     * 只创建供应商 multipart 会话，返回 uploadId；不再生成每片预签名 URL。
+     *
+     * <p>服务端中转形态使用：每片改由 {@link #uploadPart} 在服务端内网上传，
+     * 接片 URL 由宿主自行构造，与供应商签名无关。</p>
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param contentType 对象媒体类型；空值按 application/octet-stream 处理
+     * @return 供应商分片上传标识
+     * @author zhouxinlei
+     * @since 2026-12-12
+     */
+    default String createMultipartUpload(String bucketName, String objectName, String contentType) {
+        throw new UnsupportedOperationException("Multipart session creation is unsupported by this executor");
+    }
+
+    /**
+     * 按 uploadId 流式上传单片，返回 ETag。
+     *
+     * <p>字节从 {@code data} 按缓冲块发送，不在实现内落盘；调用方负责关闭流。
+     * 同 uploadId 同 partNumber 重复上传为覆盖语义。</p>
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param uploadId 供应商分片上传标识
+     * @param partNumber 分片编号，从 1 开始
+     * @param data 分片字节流
+     * @param size 分片字节数，必须与实际读取一致
+     * @return 供应商返回的 ETag
+     * @author zhouxinlei
+     * @since 2026-12-12
+     */
+    default String uploadPart(
+            String bucketName,
+            String objectName,
+            String uploadId,
+            int partNumber,
+            InputStream data,
+            long size) {
+        throw new UnsupportedOperationException("Streamed part upload is unsupported by this executor");
+    }
+
+    /**
+     * 流式单对象上传（单分片场景），返回 ETag。
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param data 对象字节流
+     * @param size 对象字节数，必须与实际读取一致
+     * @param contentType 对象媒体类型；空值按 application/octet-stream 处理
+     * @return 供应商返回的 ETag
+     * @author zhouxinlei
+     * @since 2026-12-12
+     */
+    default String putObject(
+            String bucketName, String objectName, InputStream data, long size, String contentType) {
+        throw new UnsupportedOperationException("Streamed object upload is unsupported by this executor");
+    }
+
+    /**
      * 下载文件
      *
      * @param bucketName bucket名称

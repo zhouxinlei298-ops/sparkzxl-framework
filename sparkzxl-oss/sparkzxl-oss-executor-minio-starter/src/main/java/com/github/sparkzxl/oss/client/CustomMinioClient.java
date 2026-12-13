@@ -5,6 +5,7 @@ import com.google.common.collect.Multimap;
 import io.minio.*;
 import io.minio.messages.Part;
 
+import java.io.InputStream;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -104,6 +105,26 @@ public class CustomMinioClient extends MinioAsyncClient {
      */
     public CompletableFuture<UploadPartResponse> uploadPartBytesAsync(String bucketName, String objectName, byte[] data, String uploadId, int partNumber) throws Exception {
         return super.uploadPartAsync(bucketName, null, objectName, data, data.length, uploadId, partNumber, null, null);
+    }
+
+    /**
+     * 异步流式上传单个分片（服务端中转接片）。
+     *
+     * <p>供应商客户端在发送前读取流；服务端中转场景单片大小即供应商客户端的
+     * 读取窗口，数据由服务端内网上行。</p>
+     *
+     * @param bucketName 桶名称
+     * @param objectName oss对象名称
+     * @param data       分片字节流，由调用方关闭
+     * @param size       分片字节数，必须与实际读取一致
+     * @param uploadId   供应商分片上传标识
+     * @param partNumber 分片编号，从 1 开始
+     * @return UploadPartResponse
+     * @author zhouxinlei
+     * @since 2026-12-12
+     */
+    public CompletableFuture<UploadPartResponse> uploadPartStreamAsync(String bucketName, String objectName, InputStream data, long size, String uploadId, int partNumber) throws Exception {
+        return super.uploadPartAsync(bucketName, null, objectName, data, size, uploadId, partNumber, null, null);
     }
 
     /**

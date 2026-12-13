@@ -707,6 +707,111 @@ public class MinioExecutor extends AbstractOssExecutor<CustomMinioClient> {
     }
 
     /**
+     * 只创建供应商 multipart 会话，返回上传标识；不再生成每片预签名 URL。
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param contentType 对象媒体类型；空值按 application/octet-stream 处理
+     * @return 供应商分片上传标识
+     */
+    @Override
+    public String createMultipartUpload(String bucketName, String objectName, String contentType) {
+        try {
+            String mediaType =
+                    StringUtils.isEmpty(contentType) ? "application/octet-stream" : contentType;
+            HashMultimap<String, String> headers = HashMultimap.create();
+            headers.put("Content-Type", mediaType);
+            String uploadId =
+                    obtainClient().initMultiPartUpload(bucketName, null, objectName, headers, null);
+            log.info("文件创建分片会话成功,{}/{}: uploadId={}", bucketName, objectName, uploadId);
+            return uploadId;
+        } catch (Exception e) {
+            log.error(
+                    "MinIO unexpected error during create multipart upload for {}/{}: {}",
+                    bucketName,
+                    objectName,
+                    e.getMessage());
+            throw new OssException(OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * 按 uploadId 流式上传单片，返回 ETag。
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param uploadId 供应商分片上传标识
+     * @param partNumber 分片编号，从 1 开始
+     * @param data 分片字节流，由调用方关闭
+     * @param size 分片字节数，必须与实际读取一致
+     * @return 供应商返回的 ETag
+     */
+    @Override
+    public String uploadPart(
+            String bucketName,
+            String objectName,
+            String uploadId,
+            int partNumber,
+            InputStream data,
+            long size) {
+        if (size < 0 || size > Integer.MAX_VALUE) {
+            throw new OssException(
+                    OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), "分片长度超出供应商客户端上限");
+        }
+        try {
+            CompletableFuture<UploadPartResponse> future =
+                    obtainClient()
+                            .uploadPartStreamAsync(
+                                    bucketName, objectName, data, size, uploadId, partNumber);
+            return future.get().etag();
+        } catch (Exception e) {
+            log.error(
+                    "MinIO unexpected error during upload part {} for {}/{} ,uploadId {}: {}",
+                    partNumber,
+                    bucketName,
+                    objectName,
+                    uploadId,
+                    e.getMessage());
+            throw new OssException(OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * 流式单对象上传（单分片场景），返回 ETag。
+     *
+     * @param bucketName Bucket 名称
+     * @param objectName 对象键
+     * @param data 对象字节流，由调用方关闭
+     * @param size 对象字节数，必须与实际读取一致
+     * @param contentType 对象媒体类型；空值按 application/octet-stream 处理
+     * @return 供应商返回的 ETag
+     */
+    @Override
+    public String putObject(
+            String bucketName, String objectName, InputStream data, long size, String contentType) {
+        try {
+            String mediaType =
+                    StringUtils.isEmpty(contentType) ? "application/octet-stream" : contentType;
+            PutObjectArgs putObjectArgs =
+                    PutObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            .stream(data, size, -1)
+                            .contentType(mediaType)
+                            .build();
+            ObjectWriteResponse response = obtainClient().putObject(putObjectArgs).get();
+            return response.etag();
+        } catch (Exception e) {
+            log.error(
+                    "MinIO unexpected error during streamed object upload for {}/{}: {}",
+                    bucketName,
+                    objectName,
+                    e.getMessage());
+            throw new OssException(OssErrorCode.PUT_OBJECT_ERROR.getErrorCode(), e.getMessage());
+        }
+    }
+
+    /**
      * 在显式操作域内下载指定文件。
      *
      * @param bucketName Bucket 名称

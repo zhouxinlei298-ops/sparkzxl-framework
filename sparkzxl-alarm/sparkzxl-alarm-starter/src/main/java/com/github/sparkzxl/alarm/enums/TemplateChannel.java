@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum TemplateChannel {
-    JDBC,
     FILE,
     YAML
 

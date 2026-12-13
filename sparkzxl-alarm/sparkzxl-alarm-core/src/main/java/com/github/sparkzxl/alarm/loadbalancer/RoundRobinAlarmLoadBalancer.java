@@ -8,12 +8,12 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
 
 /**
- * description: 随机选择算法
+ * description: 轮询选择算法
  *
  * @author zhouxinlei
  * @since 2022-05-24 10:22:07
  */
-public class RandomAlarmLoadBalancer implements AlarmLoadBalancer {
+public class RoundRobinAlarmLoadBalancer implements AlarmLoadBalancer {
 
     private final AtomicInteger index = new AtomicInteger(0);
 
@@ -22,7 +22,7 @@ public class RandomAlarmLoadBalancer implements AlarmLoadBalancer {
         if (CollectionUtils.isEmpty(alarmConfigList)) {
             return null;
         }
-        return alarmConfigList.get(Math.abs(index.getAndAdd(1) % alarmConfigList.size()));
+        return alarmConfigList.get(Math.floorMod(index.getAndAdd(1), alarmConfigList.size()));
     }
 
     @Override
@@ -35,6 +35,6 @@ public class RandomAlarmLoadBalancer implements AlarmLoadBalancer {
         if (CollectionUtils.isEmpty(configList)) {
             return null;
         }
-        return configList.get(Math.abs(index.getAndAdd(1) % configList.size()));
+        return configList.get(Math.floorMod(index.getAndAdd(1), configList.size()));
     }
 }

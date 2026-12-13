@@ -215,6 +215,75 @@ public class RustfsResourceContractTest {
         verify(s3, never()).completeMultipartUpload(any(CompleteMultipartUploadRequest.class));
     }
 
+    /**
+     * 验证服务端中转创建分片会话直接返回供应商 uploadId，不生成预签名地址。
+     */
+    @Test
+    public void createMultipartUploadReturnsProviderSessionOnly() throws Exception {
+        CustomRustfsClient raw = mock(CustomRustfsClient.class);
+        when(raw.initMultiPartUpload(eq("test-bucket"), eq("file"), eq("text/plain")))
+            .thenReturn("upload-1");
+        String uploadId = executor(raw).createMultipartUpload("test-bucket", "file", "text/plain");
+        assertEquals("upload-1", uploadId);
+        verify(raw).initMultiPartUpload(eq("test-bucket"), eq("file"), eq("text/plain"));
+    }
+
+    /**
+     * 验证流式单片按声明长度提交请求体并回传供应商 ETag。
+     */
+    @Test
+    public void uploadPartStreamsDeclaredLengthAndReturnsEtag() throws Exception {
+        CustomRustfsClient raw = mock(CustomRustfsClient.class);
+        S3Client s3 = mock(S3Client.class);
+        when(raw.getClient()).thenReturn(s3);
+        byte[] payload = new byte[] { 1, 2, 3, 4, 5 };
+        ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
+        when(s3.uploadPart(any(UploadPartRequest.class), body.capture()))
+            .thenReturn(UploadPartResponse.builder().eTag("etag-part3").build());
+        String etag =
+                executor(raw)
+                        .uploadPart(
+                                "test-bucket",
+                                "file",
+                                "upload-1",
+                                3,
+                                new ByteArrayInputStream(payload),
+                                payload.length);
+        assertEquals("etag-part3", etag);
+        assertEquals(payload.length, body.getValue().contentLength());
+        ArgumentCaptor<UploadPartRequest> request = ArgumentCaptor.forClass(UploadPartRequest.class);
+        verify(s3).uploadPart(request.capture(), any(RequestBody.class));
+        assertEquals("upload-1", request.getValue().uploadId());
+        assertEquals(Integer.valueOf(3), request.getValue().partNumber());
+    }
+
+    /**
+     * 验证流式单对象按声明长度提交并回传供应商 ETag。
+     */
+    @Test
+    public void putObjectStreamsDeclaredLengthAndReturnsEtag() throws Exception {
+        CustomRustfsClient raw = mock(CustomRustfsClient.class);
+        S3Client s3 = mock(S3Client.class);
+        when(raw.getClient()).thenReturn(s3);
+        byte[] payload = new byte[] { 9, 8, 7 };
+        ArgumentCaptor<RequestBody> body = ArgumentCaptor.forClass(RequestBody.class);
+        when(s3.putObject(any(PutObjectRequest.class), body.capture()))
+            .thenReturn(PutObjectResponse.builder().eTag("etag-single").build());
+        String etag =
+                executor(raw)
+                        .putObject(
+                                "test-bucket",
+                                "file",
+                                new ByteArrayInputStream(payload),
+                                payload.length,
+                                "text/plain");
+        assertEquals("etag-single", etag);
+        assertEquals(payload.length, body.getValue().contentLength());
+        ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
+        verify(s3).putObject(request.capture(), any(RequestBody.class));
+        assertEquals("text/plain", request.getValue().contentType());
+    }
+
     private static void rejected(Runnable action) {
         try {
             action.run();
