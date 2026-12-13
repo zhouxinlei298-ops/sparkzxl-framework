@@ -751,6 +751,10 @@ public class MinioExecutor extends AbstractOssExecutor<CustomMinioClient> {
             int partNumber,
             InputStream data,
             long size) {
+        if (size < 0 || size > Integer.MAX_VALUE) {
+            throw new OssException(
+                    OssErrorCode.MULTIPART_UPLOAD_ERROR.getErrorCode(), "分片长度超出供应商客户端上限");
+        }
         try {
             CompletableFuture<UploadPartResponse> future =
                     obtainClient()
