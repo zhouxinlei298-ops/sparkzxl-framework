@@ -38,6 +38,7 @@ class AbstractAlarmExecutorTest {
         executor.alarmProperties.setEnabled(true);
         AlarmException missing = assertThrows(AlarmException.class, this::selectRobot);
         assertEquals("D206", missing.getErrorCode());
+        assertEquals("未配置告警渠道[wetalk]", missing.getErrorMsg());
 
         AlarmChannelConfig channel = new AlarmChannelConfig();
         AlarmConfig robot = new AlarmConfig();

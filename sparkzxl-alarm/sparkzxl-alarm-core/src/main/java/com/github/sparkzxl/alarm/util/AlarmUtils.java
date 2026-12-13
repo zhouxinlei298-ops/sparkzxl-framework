@@ -1,5 +1,10 @@
 package com.github.sparkzxl.alarm.util;
 
+/**
+ * description: 告警工具类
+ *
+ * @author zhouxinlei
+ */
 public final class AlarmUtils {
 
     private AlarmUtils() {

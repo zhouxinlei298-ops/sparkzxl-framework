@@ -3,6 +3,7 @@ package com.github.sparkzxl.alarm.executor;
 import cn.hutool.core.date.DatePattern;
 import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.StrUtil;
 import com.github.sparkzxl.alarm.callback.AlarmAsyncCallback;
 import com.github.sparkzxl.alarm.callback.AlarmExceptionCallback;
 import com.github.sparkzxl.alarm.entity.AlarmResponse;
@@ -115,7 +116,8 @@ public abstract class AbstractAlarmExecutor implements AlarmExecutor {
         }
         AlarmProperties.AlarmChannelConfig alarmTypeConfig = alarms.get(alarmChannel);
         if (alarmTypeConfig == null) {
-            throw new AlarmException(AlarmErrorEnum.CHANNEL_NOT_CONFIGURED);
+            throw new AlarmException(AlarmErrorEnum.CHANNEL_NOT_CONFIGURED.getErrorCode(),
+                    StrUtil.format(AlarmErrorEnum.CHANNEL_NOT_CONFIGURED.getErrorMsg(), alarmChannel.getType()));
         }
         AlarmProperties.AlarmConfig alarmConfig = function.apply(alarmTypeConfig.getConfigs());
         if (ObjectUtils.isEmpty(alarmConfig)) {
