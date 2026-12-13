@@ -60,11 +60,17 @@ public class DingTalkAlarmExecutor extends AbstractAlarmExecutor {
     }
 
     private <T extends MsgType> void doSend(String webhook, String json, String alarmId, T message) {
+        String body;
         try {
-            String body = post(webhook, json);
-            alarmAsyncCallback.execute(alarmId, body);
+            body = post(webhook, json);
         } catch (Exception e) {
             exceptionCallback(alarmId, message, new AsyncCallException(e));
+            return;
+        }
+        try {
+            alarmAsyncCallback.execute(alarmId, body);
+        } catch (Exception e) {
+            log.warn("alarm async callback failed, alarmId={}", alarmId, e);
         }
     }
 
