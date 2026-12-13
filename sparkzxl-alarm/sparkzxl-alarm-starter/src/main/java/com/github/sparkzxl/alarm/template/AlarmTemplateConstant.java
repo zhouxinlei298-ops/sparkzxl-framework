@@ -1,4 +1,4 @@
-package com.github.sparkzxl.alarm.constant;
+package com.github.sparkzxl.alarm.template;
 
 /**
  * description: 告警常量类
@@ -6,7 +6,7 @@ package com.github.sparkzxl.alarm.constant;
  * @author zhouxinlei
  * @since 2022-05-25 16:03:44
  */
-public class AlarmConstant {
+public class AlarmTemplateConstant {
 
     /**
      * 默认告警处理变量参数bean name

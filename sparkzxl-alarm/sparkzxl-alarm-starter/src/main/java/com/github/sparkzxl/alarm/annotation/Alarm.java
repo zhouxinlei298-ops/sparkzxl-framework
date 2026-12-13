@@ -1,6 +1,6 @@
 package com.github.sparkzxl.alarm.annotation;
 
-import com.github.sparkzxl.alarm.constant.AlarmConstant;
+import com.github.sparkzxl.alarm.template.AlarmTemplateConstant;
 import com.github.sparkzxl.alarm.enums.MessageSubType;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
@@ -38,7 +38,7 @@ public @interface Alarm {
 
     String templateId() default "";
 
-    String variablesBeanName() default AlarmConstant.DEFAULT_ALARM_VARIABLES_HANDLER_BEAN_NAME;
+    String variablesBeanName() default AlarmTemplateConstant.DEFAULT_ALARM_VARIABLES_HANDLER_BEAN_NAME;
 
     String extractParams() default "";
 

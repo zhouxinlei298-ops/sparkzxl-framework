@@ -3,12 +3,11 @@ package com.github.sparkzxl.alarm.autoconfigure;
 import com.github.sparkzxl.alarm.annotation.Alarm;
 import com.github.sparkzxl.alarm.aop.AlarmAnnotationAdvisor;
 import com.github.sparkzxl.alarm.aop.AlarmAnnotationInterceptor;
-import com.github.sparkzxl.alarm.constant.AlarmConstant;
+import com.github.sparkzxl.alarm.template.AlarmTemplateConstant;
 import com.github.sparkzxl.alarm.handler.DefaultAlarmVariablesHandler;
 import com.github.sparkzxl.alarm.handler.IAlarmVariablesHandler;
 import com.github.sparkzxl.alarm.provider.AlarmTemplateProvider;
 import com.github.sparkzxl.alarm.provider.FileAlarmTemplateProvider;
-import com.github.sparkzxl.alarm.provider.JdbcAlarmTemplateProvider;
 import com.github.sparkzxl.alarm.provider.YamlAlarmTemplateProvider;
 import com.github.sparkzxl.alarm.send.AlarmClient;
 import com.github.sparkzxl.core.context.RequestLocalContextHolder;
@@ -45,14 +44,7 @@ public class AlarmAutoConfiguration {
         return new FileAlarmTemplateProvider(templateConfig);
     }
 
-    @Bean
-    @ConditionalOnProperty(prefix = TemplateConfig.PREFIX, name = "channel", havingValue = "jdbc")
-    @ConditionalOnMissingBean(JdbcAlarmTemplateProvider.class)
-    public AlarmTemplateProvider jdbcAlarmTemplateProvider() {
-        return new JdbcAlarmTemplateProvider((templateId) -> null);
-    }
-
-    @Bean(value = AlarmConstant.DEFAULT_ALARM_VARIABLES_HANDLER_BEAN_NAME)
+    @Bean(value = AlarmTemplateConstant.DEFAULT_ALARM_VARIABLES_HANDLER_BEAN_NAME)
     @ConditionalOnMissingBean
     public IAlarmVariablesHandler defaultAlarmVariablesHandler() {
         return new DefaultAlarmVariablesHandler(RequestLocalContextHolder::get);
