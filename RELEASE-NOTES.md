@@ -1,5 +1,11 @@
 # Release Notes
 
+## 2.0.1-SNAPSHOT (alarm 优化)
+
+### Breaking Changes
+
+- `async=true` 时，发送接口返回成功的含义从「发送完成」变为「已受理」。最终结果由 `AlarmAsyncCallback` 或 `AlarmExceptionCallback` 通知。
+
 ## 2.0.1-SNAPSHOT (OTel 单一实现改造)
 
 ### Breaking Changes
