@@ -21,6 +21,7 @@ public enum AlarmErrorEnum implements IErrorCode {
     MESSAGE_PROCESSING_FAILED("D203", "消息处理异常"),
     ALARM_TYPE_UNSUPPORTED("D204", "不支持的[{0}]告警方式，请确认是否已加载[{1}]执行器"),
     CONFIG_NOT_FIND("D205", "未配置告警属性"),
+    CHANNEL_NOT_CONFIGURED("D206", "未配置告警渠道[{0}]"),
     /**
      * 异步调用异常
      */

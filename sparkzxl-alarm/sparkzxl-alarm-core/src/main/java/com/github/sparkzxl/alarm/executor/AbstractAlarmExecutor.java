@@ -14,6 +14,7 @@ import com.github.sparkzxl.alarm.loadbalancer.AlarmLoadBalancer;
 import com.github.sparkzxl.alarm.properties.AlarmProperties;
 import com.github.sparkzxl.alarm.send.AlarmCallback;
 import com.github.sparkzxl.alarm.support.AlarmIdGenerator;
+import com.github.sparkzxl.alarm.util.AlarmUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -83,7 +84,7 @@ public abstract class AbstractAlarmExecutor implements AlarmExecutor {
         AlarmProperties.AlarmConfig alarmConfig = getAlarmConfig(alarmChannel, (configs) -> alarmLoadBalancer.choose(configs));
         if (log.isDebugEnabled()) {
             log.debug("alarmId={} send message and use alarm type ={}, tokenId={}.", alarmId, alarmChannel.getType(),
-                    alarmConfig.getTokenId());
+                    AlarmUtils.maskTokenId(alarmConfig.getTokenId()));
         }
         return sendAlarm(alarmId, alarmConfig, message);
     }
@@ -101,7 +102,7 @@ public abstract class AbstractAlarmExecutor implements AlarmExecutor {
                 (configs) -> alarmLoadBalancer.chooseDesignatedRobot(robotId, configs));
         if (log.isDebugEnabled()) {
             log.debug("alarmId={} send message and use alarm type ={}, tokenId={}.", alarmId, alarmChannel.getType(),
-                    alarmConfig.getTokenId());
+                    AlarmUtils.maskTokenId(alarmConfig.getTokenId()));
         }
         return sendAlarm(alarmId, alarmConfig, message);
     }
@@ -109,10 +110,13 @@ public abstract class AbstractAlarmExecutor implements AlarmExecutor {
     public AlarmProperties.AlarmConfig getAlarmConfig(AlarmChannel alarmChannel,
             Function<List<AlarmProperties.AlarmConfig>, AlarmProperties.AlarmConfig> function) {
         Map<AlarmChannel, AlarmProperties.AlarmChannelConfig> alarms = alarmProperties.getChannel();
-        if (alarmProperties.isEnabled() && !alarms.containsKey(alarmChannel)) {
+        if (!alarmProperties.isEnabled()) {
             throw new AlarmException(AlarmErrorEnum.ALARM_DISABLED);
         }
         AlarmProperties.AlarmChannelConfig alarmTypeConfig = alarms.get(alarmChannel);
+        if (alarmTypeConfig == null) {
+            throw new AlarmException(AlarmErrorEnum.CHANNEL_NOT_CONFIGURED);
+        }
         AlarmProperties.AlarmConfig alarmConfig = function.apply(alarmTypeConfig.getConfigs());
         if (ObjectUtils.isEmpty(alarmConfig)) {
             throw new AlarmException(AlarmErrorEnum.CONFIG_NOT_FIND);

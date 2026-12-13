@@ -7,7 +7,7 @@ import com.github.sparkzxl.alarm.callback.DefaultAlarmExceptionCallback;
 import com.github.sparkzxl.alarm.constant.AlarmConstant;
 import com.github.sparkzxl.alarm.executor.AlarmExecutor;
 import com.github.sparkzxl.alarm.loadbalancer.AlarmLoadBalancer;
-import com.github.sparkzxl.alarm.loadbalancer.RandomAlarmLoadBalancer;
+import com.github.sparkzxl.alarm.loadbalancer.RoundRobinAlarmLoadBalancer;
 import com.github.sparkzxl.alarm.message.MarkDownMessageTemplate;
 import com.github.sparkzxl.alarm.message.TextMessageTemplate;
 import com.github.sparkzxl.alarm.properties.AlarmProperties;
@@ -16,7 +16,6 @@ import com.github.sparkzxl.alarm.send.AlarmClient;
 import com.github.sparkzxl.alarm.send.AlarmRobot;
 import com.github.sparkzxl.alarm.strategy.AlarmMessageFactory;
 import com.github.sparkzxl.alarm.strategy.MsgHandleStrategy;
-import com.github.sparkzxl.alarm.support.AlarmExceptionHandler;
 import com.github.sparkzxl.alarm.support.AlarmIdGenerator;
 import com.github.sparkzxl.alarm.support.DefaultAlarmIdGenerator;
 import java.util.List;
@@ -29,7 +28,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 
 /**
  * description: 告警自动装配
@@ -39,7 +37,6 @@ import org.springframework.context.annotation.Import;
  */
 @ConditionalOnProperty(name = "spring.alarm.enabled", havingValue = "true")
 @EnableConfigurationProperties({AlarmProperties.class, AlarmThreadPoolProperties.class})
-@Import(AlarmExceptionHandler.class)
 @Configuration
 public class AlarmAutoConfig {
 
@@ -127,6 +124,6 @@ public class AlarmAutoConfig {
     @Bean
     @ConditionalOnMissingBean(AlarmLoadBalancer.class)
     public AlarmLoadBalancer alarmLoadBalancer() {
-        return new RandomAlarmLoadBalancer();
+        return new RoundRobinAlarmLoadBalancer();
     }
 }
