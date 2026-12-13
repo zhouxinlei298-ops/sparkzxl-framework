@@ -1,8 +1,7 @@
 package com.github.sparkzxl.oss.attachment;
 
 import com.github.sparkzxl.core.entity.UploadFileModel;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
 import java.util.ArrayList;
@@ -18,25 +17,29 @@ import java.util.List;
  * @author zhouxinlei
  * @since 2026-10-25
  */
+@Slf4j
 public class DefaultAttachmentUrlResolver implements AttachmentUrlResolver {
 
-    /** 解析器日志。 */
-    private static final Logger log = LoggerFactory.getLogger(DefaultAttachmentUrlResolver.class);
-
-    /** 可信身份提供者。 */
+    /**
+     * 可信身份提供者。
+     */
     private final AttachmentIdentityProvider identityProvider;
 
-    /** 附件查表签发端口。 */
+    /**
+     * 附件查表签发端口。
+     */
     private final AttachmentSigner signer;
 
-    /** 时间来源，便于测试固定有效期判断。 */
+    /**
+     * 时间来源，便于测试固定有效期判断。
+     */
     private final Clock clock;
 
     /**
      * 构建默认解析器。
      *
      * @param identityProvider 可信身份提供者
-     * @param signer 附件查表签发端口
+     * @param signer           附件查表签发端口
      */
     public DefaultAttachmentUrlResolver(AttachmentIdentityProvider identityProvider, AttachmentSigner signer) {
         this(identityProvider, signer, Clock.systemUTC());
@@ -46,8 +49,8 @@ public class DefaultAttachmentUrlResolver implements AttachmentUrlResolver {
      * 构建默认解析器并指定时间来源。
      *
      * @param identityProvider 可信身份提供者
-     * @param signer 附件查表签发端口
-     * @param clock 时间来源
+     * @param signer           附件查表签发端口
+     * @param clock            时间来源
      */
     public DefaultAttachmentUrlResolver(
             AttachmentIdentityProvider identityProvider, AttachmentSigner signer, Clock clock) {
