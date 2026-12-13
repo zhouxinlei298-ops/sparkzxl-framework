@@ -49,8 +49,8 @@ public class WeNews extends WeTalkMessage {
                             new News.Article(baseImageText.getTitle(), baseImageText.getDescription(), baseImageText.getUrl(),
                                     baseImageText.getPicUrl()));
                 }
+                break;
             }
-            break;
         }
     }
 

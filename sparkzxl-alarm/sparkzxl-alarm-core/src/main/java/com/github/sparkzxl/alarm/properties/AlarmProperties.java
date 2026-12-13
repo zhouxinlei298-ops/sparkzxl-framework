@@ -28,6 +28,10 @@ public class AlarmProperties implements InitializingBean {
     private final Map<AlarmChannel, AlarmChannelConfig> channel = new LinkedHashMap<>();
     private boolean enabled;
     private AlarmChannel primaryAlarm;
+    /** HTTP 连接超时（毫秒） */
+    private int httpConnectTimeoutMs = 3000;
+    /** HTTP 读取超时（毫秒） */
+    private int httpReadTimeoutMs = 5000;
 
     @Override
     public void afterPropertiesSet() {
