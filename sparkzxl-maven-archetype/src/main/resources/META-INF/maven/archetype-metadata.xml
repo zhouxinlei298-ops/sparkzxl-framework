@@ -25,7 +25,7 @@
         </requiredProperty>
         <!-- 生成项目引用的 sparkzxl-dependencies BOM 版本，可按需覆盖 -->
         <requiredProperty key="sparkzxlDependenciesVersion">
-            <defaultValue>2.0.1-SNAPSHOT</defaultValue>
+            <defaultValue>3.0.1-SNAPSHOT</defaultValue>
         </requiredProperty>
     </requiredProperties>
     <fileSets>
