@@ -33,6 +33,7 @@
         <!-- datasource-->
         <mybatis.version>3.5.19</mybatis.version>
         <mysql.version>8.0.33</mysql.version>
+        <postgresql.version>42.2.19</postgresql.version>
         <dynamic-datasource.version>4.3.1</dynamic-datasource.version>
         <mybatis-plus.version>3.5.12</mybatis-plus.version>
         <druid.version>1.2.25</druid.version>
@@ -213,6 +214,12 @@
                 <groupId>mysql</groupId>
                 <artifactId>mysql-connector-java</artifactId>
                 <version>${mysql.version}</version>
+            </dependency>
+            <!-- PostgreSQL 驱动 -->
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql.version}</version>
             </dependency>
             <!-- mybatis-plus -->
             <dependency>
